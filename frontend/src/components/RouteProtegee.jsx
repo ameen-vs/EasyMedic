@@ -2,6 +2,7 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { SkeletonBlock } from './SkeletonLoaders';
 
 /**
  * Composant RouteProtegee
@@ -12,14 +13,25 @@ export default function RouteProtegee({ rolesAutorises = [], children }) {
   const { utilisateur, jeton, chargementInitial } = useAuth();
   const localisation = useLocation();
 
-  // Affichage d'un écran d'attente pendant la synchronisation du profil
+  // Affichage d'un squelette clinique pendant la synchronisation du profil
   if (chargementInitial) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6 text-center">
-        <div className="w-12 h-12 border-4 border-teal-200 border-t-teal-600 rounded-full animate-spin mb-4" />
-        <p className="text-slate-600 font-medium text-sm">
-          Vérification de l’authentification en cours...
-        </p>
+      <div
+        className="max-w-5xl mx-auto px-4 sm:px-6 py-10 w-full space-y-6"
+        aria-busy="true"
+        aria-label="Vérification de l’authentification"
+      >
+        <div className="clinical-card rounded-2xl p-6 sm:p-8 flex items-center gap-4">
+          <SkeletonBlock className="w-14 h-14 rounded-2xl shrink-0" />
+          <div className="space-y-2 flex-1">
+            <SkeletonBlock className="h-5 w-56 max-w-full" />
+            <SkeletonBlock className="h-3.5 w-72 max-w-full" />
+          </div>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <SkeletonBlock className="h-44 rounded-2xl" />
+          <SkeletonBlock className="h-44 rounded-2xl" />
+        </div>
       </div>
     );
   }

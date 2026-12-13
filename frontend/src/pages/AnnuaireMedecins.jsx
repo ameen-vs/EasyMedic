@@ -2,6 +2,17 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import {
+  MotionSection,
+  StaggerList,
+  StaggerItem,
+  InteractiveCard,
+  TactileButton,
+  AnimatedAlert,
+  AnimatedModal,
+} from '../components/MotionPrimitives';
+import { SkeletonDoctorGrid } from '../components/SkeletonLoaders';
 
 const URL_API_MEDECINS = 'http://localhost:5000/api/medecins';
 
@@ -23,6 +34,7 @@ const SPECIALITES_COURANTES = [
 
 export default function AnnuaireMedecins() {
   const { utilisateur, jeton, estAuthentifie } = useAuth();
+  const toast = useToast();
 
   // États pour les données et le chargement
   const [listeMedecins, definirListeMedecins] = useState([]);
@@ -145,9 +157,9 @@ export default function AnnuaireMedecins() {
         throw new Error(donnees.message || 'Erreur lors de la création du médecin.');
       }
 
-      definirMessageSucces(
-        `Le Dr. ${donnees.medecin.prenom} ${donnees.medecin.nom} a été ajouté avec succès à l’annuaire.`
-      );
+      const msg = `Le Dr. ${donnees.medecin.prenom} ${donnees.medecin.nom} a été ajouté avec succès à l’annuaire.`;
+      definirMessageSucces(msg);
+      toast.succes(msg, 'Praticien ajouté');
       definirModalAjoutOuverte(false);
       definirFormulaireAjout({
         nom: '',
@@ -163,6 +175,7 @@ export default function AnnuaireMedecins() {
       chargerMedecins();
     } catch (erreur) {
       definirErreurModalAjout(erreur.message);
+      toast.erreur(erreur.message, 'Création impossible');
     } finally {
       definirEnvoiAjoutEnCours(false);
     }
@@ -206,14 +219,15 @@ export default function AnnuaireMedecins() {
         throw new Error(donnees.message || 'Erreur lors de la mise à jour du profil.');
       }
 
-      definirMessageSucces(
-        `Le profil du Dr. ${donnees.medecin.prenom} ${donnees.medecin.nom} a été mis à jour.`
-      );
+      const msg = `Le profil du Dr. ${donnees.medecin.prenom} ${donnees.medecin.nom} a été mis à jour.`;
+      definirMessageSucces(msg);
+      toast.succes(msg, 'Fiche mise à jour');
       definirModalEditionOuverte(false);
       definirMedecinEnEdition(null);
       chargerMedecins();
     } catch (erreur) {
       definirErreurModalEdition(erreur.message);
+      toast.erreur(erreur.message, 'Mise à jour impossible');
     } finally {
       definirEnvoiEditionEnCours(false);
     }
@@ -230,7 +244,7 @@ export default function AnnuaireMedecins() {
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
       {/* En-tête de la page */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+      <MotionSection className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
         <div>
           <div className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-teal-50 text-teal-700 border border-teal-200 mb-2">
             Équipe Médicale EasyMedic
@@ -244,13 +258,13 @@ export default function AnnuaireMedecins() {
         </div>
 
         {peutAjouterMedecin && (
-          <button
+          <TactileButton
             type="button"
             onClick={() => {
               definirErreurModalAjout('');
               definirModalAjoutOuverte(true);
             }}
-            className="inline-flex items-center justify-center px-4 py-2.5 rounded-xl font-medium text-sm text-white bg-teal-600 hover:bg-teal-700 shadow-sm hover:shadow transition-all cursor-pointer shrink-0"
+            className="min-h-[44px] inline-flex items-center justify-center px-4 py-2.5 rounded-xl font-semibold text-sm text-white bg-teal-600 hover:bg-teal-700 shadow-sm transition-colors cursor-pointer shrink-0 self-start md:self-auto"
           >
             <svg
               className="w-5 h-5 mr-2"
@@ -266,48 +280,52 @@ export default function AnnuaireMedecins() {
               />
             </svg>
             Ajouter un médecin
-          </button>
+          </TactileButton>
         )}
-      </div>
+      </MotionSection>
 
       {/* Messages de retour globaux */}
-      {messageSucces && (
-        <div className="mb-6 p-4 rounded-xl bg-teal-50 border border-teal-200 text-teal-800 text-sm flex items-center justify-between">
-          <div className="flex items-center space-x-2">
-            <svg className="w-5 h-5 text-teal-600 shrink-0" fill="currentColor" viewBox="0 0 20 20">
-              <path
-                fillRule="evenodd"
-                d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-                clipRule="evenodd"
-              />
-            </svg>
-            <span>{messageSucces}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => definirMessageSucces('')}
-            className="text-teal-600 hover:text-teal-900 font-bold ml-4"
-          >
-            &times;
-          </button>
+      <AnimatedAlert
+        show={Boolean(messageSucces)}
+        className="mb-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center justify-between"
+      >
+        <div className="flex items-center space-x-2">
+          <svg className="w-5 h-5 text-emerald-600 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+            <path
+              fillRule="evenodd"
+              d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+              clipRule="evenodd"
+            />
+          </svg>
+          <span>{messageSucces}</span>
         </div>
-      )}
+        <button
+          type="button"
+          onClick={() => definirMessageSucces('')}
+          aria-label="Fermer"
+          className="text-emerald-600 hover:text-emerald-900 font-bold ml-4 cursor-pointer px-1"
+        >
+          &times;
+        </button>
+      </AnimatedAlert>
 
-      {messageErreur && (
-        <div className="mb-6 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center justify-between">
-          <span>{messageErreur}</span>
-          <button
-            type="button"
-            onClick={() => definirMessageErreur('')}
-            className="text-rose-600 hover:text-rose-900 font-bold ml-4"
-          >
-            &times;
-          </button>
-        </div>
-      )}
+      <AnimatedAlert
+        show={Boolean(messageErreur)}
+        className="mb-6 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center justify-between"
+      >
+        <span>{messageErreur}</span>
+        <button
+          type="button"
+          onClick={() => definirMessageErreur('')}
+          aria-label="Fermer"
+          className="text-rose-600 hover:text-rose-900 font-bold ml-4 cursor-pointer px-1"
+        >
+          &times;
+        </button>
+      </AnimatedAlert>
 
       {/* Barre de recherche et filtres */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-6 mb-8 space-y-4">
+      <MotionSection delay={0.04} className="clinical-card rounded-2xl p-4 sm:p-6 mb-8 space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {/* Recherche textuelle */}
           <div className="md:col-span-2 relative">
@@ -326,7 +344,7 @@ export default function AnnuaireMedecins() {
               value={rechercheTexte}
               onChange={(e) => definirRechercheTexte(e.target.value)}
               placeholder="Rechercher par nom, prénom ou spécialité..."
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent text-sm bg-slate-50 focus:bg-white transition-colors"
+              className="w-full min-h-[44px] pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 text-sm bg-slate-50 focus:bg-white transition-colors"
             />
           </div>
 
@@ -335,7 +353,8 @@ export default function AnnuaireMedecins() {
             <select
               value={specialiteSelectionnee}
               onChange={(e) => definirSpecialiteSelectionnee(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent text-sm bg-slate-50 focus:bg-white transition-colors"
+              aria-label="Filtrer par spécialité"
+              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 text-sm bg-slate-50 focus:bg-white transition-colors"
             >
               <option value="">Toutes les spécialités</option>
               {toutesLesSpecialites.map((spec) => (
@@ -350,19 +369,19 @@ export default function AnnuaireMedecins() {
         {/* Puces de spécialités populaires pour accès rapide */}
         <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
           <span className="text-xs font-medium text-slate-400 mr-1">Filtre rapide :</span>
-          <button
+          <TactileButton
             type="button"
             onClick={() => definirSpecialiteSelectionnee('')}
-            className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+            className={`min-h-[34px] px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
               specialiteSelectionnee === ''
                 ? 'bg-teal-600 text-white shadow-xs'
                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
             }`}
           >
             Tous
-          </button>
+          </TactileButton>
           {toutesLesSpecialites.slice(0, 6).map((spec) => (
-            <button
+            <TactileButton
               key={spec}
               type="button"
               onClick={() =>
@@ -370,26 +389,23 @@ export default function AnnuaireMedecins() {
                   specialiteSelectionnee === spec ? '' : spec
                 )
               }
-              className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+              className={`min-h-[34px] px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
                 specialiteSelectionnee === spec
                   ? 'bg-teal-600 text-white shadow-xs'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
               {spec}
-            </button>
+            </TactileButton>
           ))}
         </div>
-      </div>
+      </MotionSection>
 
       {/* Liste des cartes de médecins */}
       {chargement ? (
-        <div className="text-center py-16">
-          <div className="w-12 h-12 border-4 border-teal-200 border-t-teal-600 rounded-full animate-spin mx-auto mb-4" />
-          <p className="text-slate-500 text-sm">Chargement des praticiens...</p>
-        </div>
+        <SkeletonDoctorGrid count={6} />
       ) : listeMedecins.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center">
+        <MotionSection className="clinical-card rounded-2xl border-dashed border-slate-300 p-12 text-center">
           <div className="w-16 h-16 bg-slate-100 text-slate-400 rounded-2xl flex items-center justify-center mx-auto mb-4">
             <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path
@@ -400,534 +416,518 @@ export default function AnnuaireMedecins() {
               />
             </svg>
           </div>
-          <h3 className="text-lg font-semibold text-slate-800">Aucun médecin trouvé</h3>
+          <h2 className="text-lg font-bold text-slate-800">Aucun médecin trouvé</h2>
           <p className="text-sm text-slate-500 mt-1 max-w-sm mx-auto">
             Aucun praticien ne correspond à vos critères de recherche. Essayez de réinitialiser vos filtres.
           </p>
           {(rechercheTexte || specialiteSelectionnee) && (
-            <button
+            <TactileButton
               type="button"
               onClick={() => {
                 definirRechercheTexte('');
                 definirSpecialiteSelectionnee('');
               }}
-              className="mt-4 inline-flex items-center px-4 py-2 rounded-xl text-xs font-medium text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 transition-colors"
+              className="mt-4 min-h-[40px] inline-flex items-center px-4 py-2 rounded-xl text-xs font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 transition-colors cursor-pointer"
             >
               Réinitialiser les filtres
-            </button>
+            </TactileButton>
           )}
-        </div>
+        </MotionSection>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <StaggerList className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {listeMedecins.map((medecin) => (
-            <div
-              key={medecin.id}
-              className="bg-white rounded-2xl border border-slate-200 shadow-xs hover:shadow-md transition-all flex flex-col justify-between overflow-hidden group"
-            >
-              <div className="p-6">
-                {/* En-tête de carte avec avatar et badge spécialité */}
-                <div className="flex items-start justify-between gap-4 mb-4">
-                  <div className="flex items-center space-x-3.5">
-                    <div className="w-12 h-12 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center font-bold text-lg shrink-0">
-                      {medecin.prenom?.[0] || 'D'}
-                      {medecin.nom?.[0] || 'R'}
+            <StaggerItem key={medecin.id}>
+              <InteractiveCard className="clinical-card clinical-card-hover rounded-2xl flex flex-col justify-between overflow-hidden group h-full">
+                <div className="p-6">
+                  {/* En-tête de carte avec avatar et badge spécialité */}
+                  <div className="flex items-start justify-between gap-4 mb-4">
+                    <div className="flex items-center space-x-3.5 min-w-0">
+                      <div className="w-12 h-12 rounded-xl bg-teal-100 text-teal-700 border border-teal-200/70 flex items-center justify-center font-bold text-lg shrink-0">
+                        {medecin.prenom?.[0] || 'D'}
+                        {medecin.nom?.[0] || 'R'}
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="font-bold text-slate-900 group-hover:text-teal-700 transition-colors truncate">
+                          Dr. {medecin.prenom} {medecin.nom}
+                        </h3>
+                        <p className="text-xs text-slate-500 truncate">
+                          N° Ordre :{' '}
+                          <span className="font-mono text-slate-700 font-medium">
+                            {medecin.numero_ordre}
+                          </span>
+                        </p>
+                      </div>
                     </div>
-                    <div>
-                      <h3 className="font-bold text-slate-900 group-hover:text-teal-700 transition-colors">
-                        Dr. {medecin.prenom} {medecin.nom}
-                      </h3>
-                      <p className="text-xs text-slate-500">
-                        N° Ordre : <span className="font-mono text-slate-700 font-medium">{medecin.numero_ordre}</span>
-                      </p>
+                  </div>
+
+                  {/* Badge spécialité */}
+                  <div className="mb-4">
+                    <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-teal-50 text-teal-700 border border-teal-200">
+                      {medecin.specialite}
+                    </span>
+                  </div>
+
+                  {/* Coordonnées */}
+                  <div className="space-y-2 text-xs text-slate-600 mb-6 bg-slate-50/80 p-3 rounded-xl border border-slate-100">
+                    <div className="flex items-center space-x-2">
+                      <svg className="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth="2"
+                          d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
+                        />
+                      </svg>
+                      <span className="truncate">{medecin.email || 'Email non renseigné'}</span>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <svg className="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth="2"
+                          d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"
+                        />
+                      </svg>
+                      <span>{medecin.telephone || 'Téléphone non communiqué'}</span>
+                    </div>
+                  </div>
+
+                  {/* Détails consultation : Durée & Tarif */}
+                  <div className="grid grid-cols-2 gap-3 pt-3 border-t border-slate-100 tabular-nums">
+                    <div className="bg-slate-50 p-2.5 rounded-xl text-center border border-slate-100">
+                      <span className="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                        Consultation
+                      </span>
+                      <span className="text-sm font-bold text-slate-800">
+                        {medecin.duree_creneau_min ? `${medecin.duree_creneau_min} min` : '30 min'}
+                      </span>
+                    </div>
+                    <div className="bg-teal-50/60 p-2.5 rounded-xl text-center border border-teal-100">
+                      <span className="block text-[11px] font-semibold text-teal-700 uppercase tracking-wider">
+                        Tarif
+                      </span>
+                      <span className="text-sm font-bold text-teal-900">
+                        {medecin.tarif !== null && medecin.tarif !== undefined
+                          ? `${parseFloat(medecin.tarif).toFixed(2)} DH`
+                          : 'Non précisé'}
+                      </span>
                     </div>
                   </div>
                 </div>
 
-                {/* Badge spécialité */}
-                <div className="mb-4">
-                  <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-teal-50 text-teal-700 border border-teal-200">
-                    {medecin.specialite}
-                  </span>
-                </div>
-
-                {/* Coordonnées */}
-                <div className="space-y-2 text-xs text-slate-600 mb-6 bg-slate-50/70 p-3 rounded-xl border border-slate-100">
-                  <div className="flex items-center space-x-2">
-                    <svg className="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                        d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
-                      />
-                    </svg>
-                    <span className="truncate">{medecin.email || 'Email non renseigné'}</span>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <svg className="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                        d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"
-                      />
-                    </svg>
-                    <span>{medecin.telephone || 'Téléphone non communiqué'}</span>
-                  </div>
-                </div>
-
-                {/* Détails consultation : Durée & Tarif */}
-                <div className="grid grid-cols-2 gap-3 pt-3 border-t border-slate-100">
-                  <div className="bg-slate-50 p-2.5 rounded-xl text-center">
-                    <span className="block text-[11px] font-medium text-slate-400 uppercase tracking-wider">
-                      Consultation
-                    </span>
-                    <span className="text-sm font-bold text-slate-800">
-                      {medecin.duree_creneau_min ? `${medecin.duree_creneau_min} min` : '30 min'}
-                    </span>
-                  </div>
-                  <div className="bg-teal-50/60 p-2.5 rounded-xl text-center">
-                    <span className="block text-[11px] font-medium text-teal-700 uppercase tracking-wider">
-                      Tarif
-                    </span>
-                    <span className="text-sm font-bold text-teal-900">
-                      {medecin.tarif !== null && medecin.tarif !== undefined
-                        ? `${parseFloat(medecin.tarif).toFixed(2)} DH`
-                        : 'Non précisé'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Actions sur la carte du médecin */}
-              <div className="px-6 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
-                <Link
-                  to={`/prendre-rdv?medecinId=${medecin.id}`}
-                  className="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-teal-600 hover:bg-teal-700 transition-colors"
-                >
-                  Prendre rendez-vous
-                </Link>
-
-                {peutModifierMedecin(medecin) && (
-                  <button
-                    type="button"
-                    onClick={() => ouvrirModalEdition(medecin)}
-                    className="inline-flex items-center text-xs font-medium text-teal-700 hover:text-teal-900 cursor-pointer"
+                {/* Actions sur la carte du médecin */}
+                <div className="px-6 py-3.5 bg-slate-50/90 border-t border-slate-100 flex items-center justify-between gap-2">
+                  <Link
+                    to={`/prendre-rdv?medecinId=${medecin.id}`}
+                    className="min-h-[38px] inline-flex items-center px-3.5 py-1.5 rounded-xl text-xs font-semibold text-white bg-teal-600 hover:bg-teal-700 transition-colors"
                   >
-                    <svg className="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                        d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
-                      />
-                    </svg>
-                    Modifier la fiche
-                  </button>
-                )}
-              </div>
-            </div>
+                    Prendre rendez-vous
+                  </Link>
+
+                  {peutModifierMedecin(medecin) && (
+                    <button
+                      type="button"
+                      onClick={() => ouvrirModalEdition(medecin)}
+                      className="min-h-[38px] inline-flex items-center px-2.5 py-1.5 rounded-xl text-xs font-semibold text-teal-700 hover:text-teal-900 hover:bg-teal-50 transition-colors cursor-pointer"
+                    >
+                      <svg className="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth="2"
+                          d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
+                        />
+                      </svg>
+                      Modifier la fiche
+                    </button>
+                  )}
+                </div>
+              </InteractiveCard>
+            </StaggerItem>
           ))}
-        </div>
+        </StaggerList>
       )}
 
-      {/* Modale d'ajout d'un nouveau médecin (SECRETAIRE, ADMIN) */}
-      {modalAjoutOuverte && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-xl w-full p-6 sm:p-8 shadow-2xl relative border border-slate-100">
-            <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-100">
-              <h2 className="text-xl font-bold text-slate-900">
-                Ajouter un nouveau médecin
-              </h2>
-              <button
-                type="button"
-                onClick={() => definirModalAjoutOuverte(false)}
-                className="text-slate-400 hover:text-slate-600 text-2xl font-semibold leading-none cursor-pointer"
-              >
-                &times;
-              </button>
+      {/* Modale animée d'ajout d'un nouveau médecin */}
+      <AnimatedModal
+        open={modalAjoutOuverte}
+        onClose={() => definirModalAjoutOuverte(false)}
+        title="Ajouter un nouveau médecin"
+        subtitle="Créez un profil praticien et son compte d'accès sécurisé."
+      >
+        <AnimatedAlert
+          show={Boolean(erreurModalAjout)}
+          className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium"
+        >
+          {erreurModalAjout}
+        </AnimatedAlert>
+
+        <form onSubmit={gererSoumissionAjout} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Prénom *
+              </label>
+              <input
+                type="text"
+                required
+                value={formulaireAjout.prenom}
+                onChange={(e) =>
+                  definirFormulaireAjout({ ...formulaireAjout, prenom: e.target.value })
+                }
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
+                placeholder="Jean"
+              />
             </div>
-
-            {erreurModalAjout && (
-              <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
-                {erreurModalAjout}
-              </div>
-            )}
-
-            <form onSubmit={gererSoumissionAjout} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Prénom *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formulaireAjout.prenom}
-                    onChange={(e) =>
-                      definirFormulaireAjout({ ...formulaireAjout, prenom: e.target.value })
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
-                    placeholder="Jean"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Nom *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formulaireAjout.nom}
-                    onChange={(e) =>
-                      definirFormulaireAjout({ ...formulaireAjout, nom: e.target.value })
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
-                    placeholder="Dupont"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Adresse courriel *
-                  </label>
-                  <input
-                    type="email"
-                    required
-                    value={formulaireAjout.email}
-                    onChange={(e) =>
-                      definirFormulaireAjout({ ...formulaireAjout, email: e.target.value })
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
-                    placeholder="dr.dupont@easymedic.fr"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Mot de passe initial *
-                  </label>
-                  <input
-                    type="password"
-                    required
-                    value={formulaireAjout.mot_de_passe}
-                    onChange={(e) =>
-                      definirFormulaireAjout({
-                        ...formulaireAjout,
-                        mot_de_passe: e.target.value,
-                      })
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
-                    placeholder="Minimum 6 caractères"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Spécialité médicale *
-                  </label>
-                  <select
-                    value={formulaireAjout.specialite}
-                    onChange={(e) =>
-                      definirFormulaireAjout({
-                        ...formulaireAjout,
-                        specialite: e.target.value,
-                      })
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
-                  >
-                    {SPECIALITES_COURANTES.map((sp) => (
-                      <option key={sp} value={sp}>
-                        {sp}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Numéro d'Ordre *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formulaireAjout.numero_ordre}
-                    onChange={(e) =>
-                      definirFormulaireAjout({
-                        ...formulaireAjout,
-                        numero_ordre: e.target.value,
-                      })
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none font-mono"
-                    placeholder="RPPS / ORD-12345"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Téléphone
-                  </label>
-                  <input
-                    type="tel"
-                    value={formulaireAjout.telephone}
-                    onChange={(e) =>
-                      definirFormulaireAjout({
-                        ...formulaireAjout,
-                        telephone: e.target.value,
-                      })
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
-                    placeholder="01 23 45 67 89"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Durée créneau (min)
-                  </label>
-                  <input
-                    type="number"
-                    min="10"
-                    step="5"
-                    value={formulaireAjout.duree_creneau_min}
-                    onChange={(e) =>
-                      definirFormulaireAjout({
-                        ...formulaireAjout,
-                        duree_creneau_min: e.target.value,
-                      })
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Tarif (DH)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.5"
-                    value={formulaireAjout.tarif}
-                    onChange={(e) =>
-                      definirFormulaireAjout({
-                        ...formulaireAjout,
-                        tarif: e.target.value,
-                      })
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
-                    placeholder="200.00"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end space-x-3 pt-4 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => definirModalAjoutOuverte(false)}
-                  className="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition-colors"
-                >
-                  Annuler
-                </button>
-                <button
-                  type="submit"
-                  disabled={envoiAjoutEnCours}
-                  className="px-5 py-2 rounded-xl text-sm font-medium text-white bg-teal-600 hover:bg-teal-700 shadow-sm transition-all cursor-pointer disabled:opacity-50"
-                >
-                  {envoiAjoutEnCours ? 'Enregistrement...' : 'Enregistrer le médecin'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Modale d'édition d'un médecin */}
-      {modalEditionOuverte && medecinEnEdition && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-xl w-full p-6 sm:p-8 shadow-2xl relative border border-slate-100">
-            <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-100">
-              <h2 className="text-xl font-bold text-slate-900">
-                Modifier la fiche du Dr. {medecinEnEdition.prenom} {medecinEnEdition.nom}
-              </h2>
-              <button
-                type="button"
-                onClick={() => {
-                  definirModalEditionOuverte(false);
-                  definirMedecinEnEdition(null);
-                }}
-                className="text-slate-400 hover:text-slate-600 text-2xl font-semibold leading-none cursor-pointer"
-              >
-                &times;
-              </button>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Nom *
+              </label>
+              <input
+                type="text"
+                required
+                value={formulaireAjout.nom}
+                onChange={(e) =>
+                  definirFormulaireAjout({ ...formulaireAjout, nom: e.target.value })
+                }
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
+                placeholder="Dupont"
+              />
             </div>
-
-            {erreurModalEdition && (
-              <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
-                {erreurModalEdition}
-              </div>
-            )}
-
-            <form onSubmit={gererSoumissionEdition} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Prénom
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formulaireEdition.prenom}
-                    onChange={(e) =>
-                      definirFormulaireEdition({
-                        ...formulaireEdition,
-                        prenom: e.target.value,
-                      })
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Nom
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formulaireEdition.nom}
-                    onChange={(e) =>
-                      definirFormulaireEdition({
-                        ...formulaireEdition,
-                        nom: e.target.value,
-                      })
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Spécialité
-                  </label>
-                  <select
-                    value={formulaireEdition.specialite}
-                    onChange={(e) =>
-                      definirFormulaireEdition({
-                        ...formulaireEdition,
-                        specialite: e.target.value,
-                      })
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
-                  >
-                    {toutesLesSpecialites.map((sp) => (
-                      <option key={sp} value={sp}>
-                        {sp}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Numéro d'Ordre
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formulaireEdition.numero_ordre}
-                    onChange={(e) =>
-                      definirFormulaireEdition({
-                        ...formulaireEdition,
-                        numero_ordre: e.target.value,
-                      })
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none font-mono"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Téléphone
-                  </label>
-                  <input
-                    type="tel"
-                    value={formulaireEdition.telephone}
-                    onChange={(e) =>
-                      definirFormulaireEdition({
-                        ...formulaireEdition,
-                        telephone: e.target.value,
-                      })
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Durée créneau (min)
-                  </label>
-                  <input
-                    type="number"
-                    min="10"
-                    step="5"
-                    value={formulaireEdition.duree_creneau_min}
-                    onChange={(e) =>
-                      definirFormulaireEdition({
-                        ...formulaireEdition,
-                        duree_creneau_min: e.target.value,
-                      })
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Tarif (DH)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.5"
-                    value={formulaireEdition.tarif}
-                    onChange={(e) =>
-                      definirFormulaireEdition({
-                        ...formulaireEdition,
-                        tarif: e.target.value,
-                      })
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
-                    placeholder="200.00"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end space-x-3 pt-4 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => {
-                    definirModalEditionOuverte(false);
-                    definirMedecinEnEdition(null);
-                  }}
-                  className="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition-colors"
-                >
-                  Annuler
-                </button>
-                <button
-                  type="submit"
-                  disabled={envoiEditionEnCours}
-                  className="px-5 py-2 rounded-xl text-sm font-medium text-white bg-teal-600 hover:bg-teal-700 shadow-sm transition-all cursor-pointer disabled:opacity-50"
-                >
-                  {envoiEditionEnCours ? 'Mise à jour...' : 'Sauvegarder les modifications'}
-                </button>
-              </div>
-            </form>
           </div>
-        </div>
-      )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Adresse courriel *
+              </label>
+              <input
+                type="email"
+                required
+                value={formulaireAjout.email}
+                onChange={(e) =>
+                  definirFormulaireAjout({ ...formulaireAjout, email: e.target.value })
+                }
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
+                placeholder="dr.dupont@easymedic.fr"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Mot de passe initial *
+              </label>
+              <input
+                type="password"
+                required
+                value={formulaireAjout.mot_de_passe}
+                onChange={(e) =>
+                  definirFormulaireAjout({
+                    ...formulaireAjout,
+                    mot_de_passe: e.target.value,
+                  })
+                }
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
+                placeholder="Minimum 6 caractères"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Spécialité médicale *
+              </label>
+              <select
+                value={formulaireAjout.specialite}
+                onChange={(e) =>
+                  definirFormulaireAjout({
+                    ...formulaireAjout,
+                    specialite: e.target.value,
+                  })
+                }
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:ring-2 focus:ring-teal-500 focus:outline-none"
+              >
+                {SPECIALITES_COURANTES.map((sp) => (
+                  <option key={sp} value={sp}>
+                    {sp}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Numéro d&apos;Ordre *
+              </label>
+              <input
+                type="text"
+                required
+                value={formulaireAjout.numero_ordre}
+                onChange={(e) =>
+                  definirFormulaireAjout({
+                    ...formulaireAjout,
+                    numero_ordre: e.target.value,
+                  })
+                }
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none font-mono"
+                placeholder="RPPS / ORD-12345"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Téléphone
+              </label>
+              <input
+                type="tel"
+                value={formulaireAjout.telephone}
+                onChange={(e) =>
+                  definirFormulaireAjout({
+                    ...formulaireAjout,
+                    telephone: e.target.value,
+                  })
+                }
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
+                placeholder="01 23 45 67 89"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Durée créneau (min)
+              </label>
+              <input
+                type="number"
+                min="10"
+                step="5"
+                value={formulaireAjout.duree_creneau_min}
+                onChange={(e) =>
+                  definirFormulaireAjout({
+                    ...formulaireAjout,
+                    duree_creneau_min: e.target.value,
+                  })
+                }
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Tarif (DH)
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="0.5"
+                value={formulaireAjout.tarif}
+                onChange={(e) =>
+                  definirFormulaireAjout({
+                    ...formulaireAjout,
+                    tarif: e.target.value,
+                  })
+                }
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
+                placeholder="200.00"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end space-x-3 pt-4 border-t border-slate-100">
+            <TactileButton
+              type="button"
+              onClick={() => definirModalAjoutOuverte(false)}
+              className="min-h-[42px] px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+            >
+              Annuler
+            </TactileButton>
+            <TactileButton
+              type="submit"
+              disabled={envoiAjoutEnCours}
+              className="min-h-[42px] px-5 py-2 rounded-xl text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 shadow-sm transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {envoiAjoutEnCours ? 'Enregistrement...' : 'Enregistrer le médecin'}
+            </TactileButton>
+          </div>
+        </form>
+      </AnimatedModal>
+
+      {/* Modale animée d'édition d'un médecin */}
+      <AnimatedModal
+        open={Boolean(modalEditionOuverte && medecinEnEdition)}
+        onClose={() => {
+          definirModalEditionOuverte(false);
+          definirMedecinEnEdition(null);
+        }}
+        title={
+          medecinEnEdition
+            ? `Modifier la fiche du Dr. ${medecinEnEdition.prenom} ${medecinEnEdition.nom}`
+            : 'Modifier la fiche'
+        }
+        subtitle="Mettez à jour les paramètres de consultation et coordonnées."
+      >
+        <AnimatedAlert
+          show={Boolean(erreurModalEdition)}
+          className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium"
+        >
+          {erreurModalEdition}
+        </AnimatedAlert>
+
+        <form onSubmit={gererSoumissionEdition} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Prénom
+              </label>
+              <input
+                type="text"
+                required
+                value={formulaireEdition.prenom}
+                onChange={(e) =>
+                  definirFormulaireEdition({
+                    ...formulaireEdition,
+                    prenom: e.target.value,
+                  })
+                }
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Nom
+              </label>
+              <input
+                type="text"
+                required
+                value={formulaireEdition.nom}
+                onChange={(e) =>
+                  definirFormulaireEdition({
+                    ...formulaireEdition,
+                    nom: e.target.value,
+                  })
+                }
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Spécialité
+              </label>
+              <select
+                value={formulaireEdition.specialite}
+                onChange={(e) =>
+                  definirFormulaireEdition({
+                    ...formulaireEdition,
+                    specialite: e.target.value,
+                  })
+                }
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:ring-2 focus:ring-teal-500 focus:outline-none"
+              >
+                {toutesLesSpecialites.map((sp) => (
+                  <option key={sp} value={sp}>
+                    {sp}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Numéro d&apos;Ordre
+              </label>
+              <input
+                type="text"
+                required
+                value={formulaireEdition.numero_ordre}
+                onChange={(e) =>
+                  definirFormulaireEdition({
+                    ...formulaireEdition,
+                    numero_ordre: e.target.value,
+                  })
+                }
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none font-mono"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Téléphone
+              </label>
+              <input
+                type="tel"
+                value={formulaireEdition.telephone}
+                onChange={(e) =>
+                  definirFormulaireEdition({
+                    ...formulaireEdition,
+                    telephone: e.target.value,
+                  })
+                }
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Durée créneau (min)
+              </label>
+              <input
+                type="number"
+                min="10"
+                step="5"
+                value={formulaireEdition.duree_creneau_min}
+                onChange={(e) =>
+                  definirFormulaireEdition({
+                    ...formulaireEdition,
+                    duree_creneau_min: e.target.value,
+                  })
+                }
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Tarif (DH)
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="0.5"
+                value={formulaireEdition.tarif}
+                onChange={(e) =>
+                  definirFormulaireEdition({
+                    ...formulaireEdition,
+                    tarif: e.target.value,
+                  })
+                }
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
+                placeholder="200.00"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end space-x-3 pt-4 border-t border-slate-100">
+            <TactileButton
+              type="button"
+              onClick={() => {
+                definirModalEditionOuverte(false);
+                definirMedecinEnEdition(null);
+              }}
+              className="min-h-[42px] px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+            >
+              Annuler
+            </TactileButton>
+            <TactileButton
+              type="submit"
+              disabled={envoiEditionEnCours}
+              className="min-h-[42px] px-5 py-2 rounded-xl text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 shadow-sm transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {envoiEditionEnCours ? 'Mise à jour...' : 'Sauvegarder les modifications'}
+            </TactileButton>
+          </div>
+        </form>
+      </AnimatedModal>
     </div>
   );
 }

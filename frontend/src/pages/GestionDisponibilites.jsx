@@ -2,6 +2,18 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import {
+  MotionSection,
+  TactileButton,
+  AnimatedAlert,
+  AnimatedModal,
+} from '../components/MotionPrimitives';
+import {
+  SkeletonBlock,
+  SkeletonAvailabilityList,
+  SkeletonSlotsGrid,
+} from '../components/SkeletonLoaders';
 
 const URL_API = 'http://localhost:5000/api';
 
@@ -37,6 +49,7 @@ const obtenirLibelleJour = (numeroJour) => {
 
 export default function GestionDisponibilites() {
   const { utilisateur, jeton } = useAuth();
+  const toast = useToast();
   const estSecretaireOuAdmin =
     utilisateur?.role === 'SECRETAIRE' || utilisateur?.role === 'ADMIN';
 
@@ -71,6 +84,10 @@ export default function GestionDisponibilites() {
   const [heureFinConge, definirHeureFinConge] = useState('18:00');
   const [descriptionConge, definirDescriptionConge] = useState('');
   const [envoiConge, definirEnvoiConge] = useState(false);
+
+  // Modale de confirmation de suppression
+  const [elementASupprimer, definirElementASupprimer] = useState(null);
+  const [suppressionEnCours, definirSuppressionEnCours] = useState(false);
 
   // Simulateur de créneaux libres
   const [dateSimulation, definirDateSimulation] = useState(obtenirDateAujourdhui());
@@ -205,11 +222,14 @@ export default function GestionDisponibilites() {
         throw new Error(donnees.message || 'Impossible d’ajouter la plage horaire.');
       }
 
-      definirMessageSucces(donnees.message || 'Plage horaire ajoutée avec succès.');
+      const msg = donnees.message || 'Plage horaire ajoutée avec succès.';
+      definirMessageSucces(msg);
+      toast.succes(msg, 'Horaire enregistré');
       await chargerDisponibilites();
       await chargerCreneauxSimules();
     } catch (erreur) {
       definirMessageErreur(erreur.message);
+      toast.erreur(erreur.message, 'Ajout impossible');
     } finally {
       definirEnvoiOuvert(false);
     }
@@ -249,24 +269,30 @@ export default function GestionDisponibilites() {
         throw new Error(donnees.message || 'Impossible d’ajouter le congé.');
       }
 
-      definirMessageSucces(donnees.message || 'Congé enregistré avec succès.');
+      const msg = donnees.message || 'Congé enregistré avec succès.';
+      definirMessageSucces(msg);
+      toast.succes(msg, 'Congé enregistré');
       definirDescriptionConge('');
       await chargerDisponibilites();
       await chargerCreneauxSimules();
     } catch (erreur) {
       definirMessageErreur(erreur.message);
+      toast.erreur(erreur.message, 'Ajout impossible');
     } finally {
       definirEnvoiConge(false);
     }
   };
 
   // Suppression d'une règle de disponibilité ou d'un congé
-  const gererSuppression = async (idDisponibilite) => {
+  const confirmerSuppression = async () => {
+    if (!elementASupprimer) return;
+
     definirMessageSucces('');
     definirMessageErreur('');
+    definirSuppressionEnCours(true);
 
     try {
-      const reponse = await fetch(`${URL_API}/disponibilites/${idDisponibilite}`, {
+      const reponse = await fetch(`${URL_API}/disponibilites/${elementASupprimer.id}`, {
         method: 'DELETE',
         headers: {
           Authorization: `Bearer ${jeton}`,
@@ -278,11 +304,17 @@ export default function GestionDisponibilites() {
         throw new Error(donnees.message || 'Impossible de supprimer cette plage.');
       }
 
-      definirMessageSucces(donnees.message || 'Disponibilité supprimée avec succès.');
+      const msg = donnees.message || 'Disponibilité supprimée avec succès.';
+      definirMessageSucces(msg);
+      toast.succes(msg, 'Plage supprimée');
+      definirElementASupprimer(null);
       await chargerDisponibilites();
       await chargerCreneauxSimules();
     } catch (erreur) {
       definirMessageErreur(erreur.message);
+      toast.erreur(erreur.message, 'Suppression impossible');
+    } finally {
+      definirSuppressionEnCours(false);
     }
   };
 
@@ -293,14 +325,14 @@ export default function GestionDisponibilites() {
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 w-full">
       {/* En-tête et Bloc 1 : Sélection du médecin */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 sm:p-8">
+      <MotionSection className="clinical-card rounded-2xl p-6 sm:p-8">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
-            <div className="flex items-center space-x-3">
-              <h1 className="text-2xl font-bold text-slate-900">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
                 Gestion des disponibilités
               </h1>
-              <span className="inline-flex items-center px-3 py-0.5 rounded-full text-xs font-semibold bg-teal-50 text-teal-700 border border-teal-200">
+              <span className="inline-flex items-center px-3 py-0.5 rounded-full text-xs font-semibold bg-teal-50 text-teal-700 border border-teal-200 tabular-nums">
                 Créneaux de {dureeCreneauMin} min
               </span>
             </div>
@@ -311,7 +343,7 @@ export default function GestionDisponibilites() {
 
           <Link
             to={utilisateur?.role === 'MEDECIN' ? '/espace-medecin' : '/espace-secretaire'}
-            className="inline-flex items-center px-4 py-2 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors self-start md:self-auto"
+            className="min-h-[42px] inline-flex items-center px-4 py-2 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors self-start md:self-auto"
           >
             Retour à mon espace
           </Link>
@@ -328,7 +360,7 @@ export default function GestionDisponibilites() {
                 Praticien sélectionné
               </label>
               {chargementMedecins ? (
-                <p className="text-sm text-slate-500">Chargement des médecins...</p>
+                <SkeletonBlock className="h-11 w-full" />
               ) : (
                 <select
                   id="select-medecin"
@@ -338,7 +370,7 @@ export default function GestionDisponibilites() {
                     definirMessageSucces('');
                     definirMessageErreur('');
                   }}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600"
+                  className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600"
                 >
                   {listeMedecins.length === 0 && (
                     <option value="">Aucun médecin disponible</option>
@@ -371,23 +403,25 @@ export default function GestionDisponibilites() {
           )}
         </div>
 
-        {/* Alertes de succès ou d'erreur */}
-        {messageSucces && (
-          <div className="mt-4 rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800">
-            {messageSucces}
-          </div>
-        )}
-        {messageErreur && (
-          <div className="mt-4 rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-800">
-            {messageErreur}
-          </div>
-        )}
-      </div>
+        {/* Alertes animées de succès ou d'erreur */}
+        <AnimatedAlert
+          show={Boolean(messageSucces)}
+          className="mt-4 rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800"
+        >
+          {messageSucces}
+        </AnimatedAlert>
+        <AnimatedAlert
+          show={Boolean(messageErreur)}
+          className="mt-4 rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-800"
+        >
+          {messageErreur}
+        </AnimatedAlert>
+      </MotionSection>
 
       {/* Bloc 2 : Horaires hebdomadaires récurrents et Congés ponctuels */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Colonne gauche : Horaires hebdomadaires récurrents (OUVERT) */}
-        <section className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-6">
+        <MotionSection delay={0.05} className="clinical-card rounded-2xl p-6 space-y-6">
           <div>
             <h2 className="text-lg font-bold text-slate-900">
               Horaires hebdomadaires récurrents
@@ -409,7 +443,7 @@ export default function GestionDisponibilites() {
                 id="jour-semaine"
                 value={jourSemaine}
                 onChange={(e) => definirJourSemaine(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                className="w-full min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600"
               >
                 {JOURS_SEMAINE.map((jour) => (
                   <option key={jour.valeur} value={jour.valeur}>
@@ -433,7 +467,7 @@ export default function GestionDisponibilites() {
                   required
                   value={heureDebutOuvert}
                   onChange={(e) => definirHeureDebutOuvert(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                  className="w-full min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600"
                 />
               </div>
               <div>
@@ -449,18 +483,18 @@ export default function GestionDisponibilites() {
                   required
                   value={heureFinOuvert}
                   onChange={(e) => definirHeureFinOuvert(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                  className="w-full min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600"
                 />
               </div>
             </div>
 
-            <button
+            <TactileButton
               type="submit"
               disabled={envoiOuvert || !medecinSelectionneId}
-              className="w-full rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white font-semibold text-sm py-2.5 px-4 transition-colors cursor-pointer"
+              className="w-full min-h-[44px] rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white font-semibold text-sm py-2.5 px-4 transition-colors cursor-pointer"
             >
               {envoiOuvert ? 'Enregistrement...' : 'Ajouter cette plage horaire'}
-            </button>
+            </TactileButton>
           </form>
 
           {/* Liste des horaires hebdomadaires */}
@@ -469,7 +503,7 @@ export default function GestionDisponibilites() {
               Plages enregistrées ({horairesHebdomadaires.length})
             </h3>
             {chargementDisponibilites ? (
-              <p className="text-sm text-slate-500">Chargement en cours...</p>
+              <SkeletonAvailabilityList count={3} />
             ) : horairesHebdomadaires.length === 0 ? (
               <p className="text-sm text-slate-500 bg-slate-50 rounded-xl p-4 border border-dashed border-slate-200">
                 Aucun horaire hebdomadaire défini pour ce médecin.
@@ -481,7 +515,7 @@ export default function GestionDisponibilites() {
                     key={plage.id}
                     className="flex items-center justify-between px-4 py-3 bg-white hover:bg-slate-50 transition-colors"
                   >
-                    <div className="flex items-center space-x-3">
+                    <div className="flex items-center space-x-3 tabular-nums">
                       <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-teal-50 text-teal-700 border border-teal-200">
                         {obtenirLibelleJour(plage.jour_semaine)}
                       </span>
@@ -489,22 +523,27 @@ export default function GestionDisponibilites() {
                         {plage.heure_debut} &ndash; {plage.heure_fin}
                       </span>
                     </div>
-                    <button
+                    <TactileButton
                       type="button"
-                      onClick={() => gererSuppression(plage.id)}
-                      className="text-xs font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
+                      onClick={() =>
+                        definirElementASupprimer({
+                          id: plage.id,
+                          libelle: `${obtenirLibelleJour(plage.jour_semaine)} (${plage.heure_debut} – ${plage.heure_fin})`,
+                        })
+                      }
+                      className="min-h-[36px] text-xs font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
                     >
                       Supprimer
-                    </button>
+                    </TactileButton>
                   </li>
                 ))}
               </ul>
             )}
           </div>
-        </section>
+        </MotionSection>
 
         {/* Colonne droite : Congés / Indisponibilités ponctuelles (CONGE) */}
-        <section className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-6">
+        <MotionSection delay={0.08} className="clinical-card rounded-2xl p-6 space-y-6">
           <div>
             <h2 className="text-lg font-bold text-slate-900">
               Congés et indisponibilités ponctuelles
@@ -528,7 +567,7 @@ export default function GestionDisponibilites() {
                 required
                 value={dateConge}
                 onChange={(e) => definirDateConge(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                className="w-full min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600"
               />
             </div>
 
@@ -546,7 +585,7 @@ export default function GestionDisponibilites() {
                   required
                   value={heureDebutConge}
                   onChange={(e) => definirHeureDebutConge(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                  className="w-full min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600"
                 />
               </div>
               <div>
@@ -562,7 +601,7 @@ export default function GestionDisponibilites() {
                   required
                   value={heureFinConge}
                   onChange={(e) => definirHeureFinConge(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                  className="w-full min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600"
                 />
               </div>
             </div>
@@ -580,18 +619,18 @@ export default function GestionDisponibilites() {
                 maxLength={255}
                 value={descriptionConge}
                 onChange={(e) => definirDescriptionConge(e.target.value)}
-                placeholder="Ex. : Réunion d'équipe, Congé, RDV téléphonique (Nom du patient)..."
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                placeholder="Ex. : Réunion d'équipe, Congé, RDV téléphonique..."
+                className="w-full min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600"
               />
             </div>
 
-            <button
+            <TactileButton
               type="submit"
               disabled={envoiConge || !medecinSelectionneId}
-              className="w-full rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white font-semibold text-sm py-2.5 px-4 transition-colors cursor-pointer"
+              className="w-full min-h-[44px] rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white font-semibold text-sm py-2.5 px-4 transition-colors cursor-pointer"
             >
               {envoiConge ? 'Enregistrement...' : 'Ajouter cette indisponibilité'}
-            </button>
+            </TactileButton>
           </form>
 
           {/* Liste des congés */}
@@ -600,7 +639,7 @@ export default function GestionDisponibilites() {
               Indisponibilités enregistrées ({conges.length})
             </h3>
             {chargementDisponibilites ? (
-              <p className="text-sm text-slate-500">Chargement en cours...</p>
+              <SkeletonAvailabilityList count={3} />
             ) : conges.length === 0 ? (
               <p className="text-sm text-slate-500 bg-slate-50 rounded-xl p-4 border border-dashed border-slate-200">
                 Aucun congé ou absence ponctuelle enregistré.
@@ -613,7 +652,7 @@ export default function GestionDisponibilites() {
                     className="flex items-center justify-between gap-3 px-4 py-3 bg-white hover:bg-slate-50 transition-colors"
                   >
                     <div className="space-y-1 min-w-0">
-                      <div className="flex items-center space-x-3">
+                      <div className="flex flex-wrap items-center gap-2 tabular-nums">
                         <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 shrink-0">
                           {formaterDateFr(conge.date_specifique)}
                         </span>
@@ -629,23 +668,28 @@ export default function GestionDisponibilites() {
                         </span>
                       </p>
                     </div>
-                    <button
+                    <TactileButton
                       type="button"
-                      onClick={() => gererSuppression(conge.id)}
-                      className="text-xs font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-3 py-1.5 rounded-lg transition-colors cursor-pointer shrink-0"
+                      onClick={() =>
+                        definirElementASupprimer({
+                          id: conge.id,
+                          libelle: `Congé du ${formaterDateFr(conge.date_specifique)} (${conge.heure_debut} – ${conge.heure_fin})`,
+                        })
+                      }
+                      className="min-h-[36px] text-xs font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-3 py-1.5 rounded-lg transition-colors cursor-pointer shrink-0"
                     >
                       Supprimer
-                    </button>
+                    </TactileButton>
                   </li>
                 ))}
               </ul>
             )}
           </div>
-        </section>
+        </MotionSection>
       </div>
 
       {/* Bloc 3 : Simulateur / Aperçu en direct des créneaux libres */}
-      <section className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 sm:p-8 space-y-5">
+      <MotionSection delay={0.1} className="clinical-card rounded-2xl p-6 sm:p-8 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <h2 className="text-lg font-bold text-slate-900">
@@ -656,7 +700,7 @@ export default function GestionDisponibilites() {
             </p>
           </div>
 
-          <div className="flex items-center space-x-3">
+          <div className="flex flex-wrap items-end gap-3">
             <div>
               <label
                 htmlFor="date-simulation"
@@ -669,28 +713,29 @@ export default function GestionDisponibilites() {
                 type="date"
                 value={dateSimulation}
                 onChange={(e) => definirDateSimulation(e.target.value)}
-                className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                className="min-h-[42px] rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600"
               />
             </div>
-            <button
+            <TactileButton
               type="button"
               onClick={chargerCreneauxSimules}
               disabled={chargementCreneaux || !medecinSelectionneId}
-              className="mt-5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 font-semibold text-sm px-4 py-2 transition-colors cursor-pointer"
+              className="min-h-[42px] rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 font-semibold text-sm px-4 py-2 transition-colors cursor-pointer disabled:opacity-60"
             >
               Actualiser
-            </button>
+            </TactileButton>
           </div>
         </div>
 
-        {erreurCreneaux && (
-          <div className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-800">
-            {erreurCreneaux}
-          </div>
-        )}
+        <AnimatedAlert
+          show={Boolean(erreurCreneaux)}
+          className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-800"
+        >
+          {erreurCreneaux}
+        </AnimatedAlert>
 
         {chargementCreneaux ? (
-          <p className="text-sm text-slate-500">Calcul des créneaux disponibles...</p>
+          <SkeletonSlotsGrid count={10} />
         ) : creneauxLibres.length === 0 ? (
           <div className="rounded-xl bg-slate-50 border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">
             Aucun créneau libre disponible pour le {formaterDateFr(dateSimulation)}.
@@ -700,7 +745,7 @@ export default function GestionDisponibilites() {
             <p className="text-xs font-semibold text-slate-600 mb-3">
               {creneauxLibres.length} créneau(x) disponible(s) le {formaterDateFr(dateSimulation)} :
             </p>
-            <div className="flex flex-wrap gap-2.5">
+            <div className="flex flex-wrap gap-2.5 tabular-nums">
               {creneauxLibres.map((creneau) => (
                 <span
                   key={`${creneau.heure_debut}-${creneau.heure_fin}`}
@@ -712,7 +757,42 @@ export default function GestionDisponibilites() {
             </div>
           </div>
         )}
-      </section>
+      </MotionSection>
+
+      {/* Modale animée de confirmation de suppression */}
+      <AnimatedModal
+        open={Boolean(elementASupprimer)}
+        onClose={() => definirElementASupprimer(null)}
+        title="Supprimer cette plage"
+        subtitle="Cette action mettra immédiatement à jour les créneaux disponibles."
+        maxWidth="max-w-md"
+      >
+        {elementASupprimer && (
+          <div className="space-y-5">
+            <p className="text-sm text-slate-600 leading-relaxed">
+              Voulez-vous vraiment supprimer{' '}
+              <span className="font-semibold text-slate-900">{elementASupprimer.libelle}</span> ?
+            </p>
+            <div className="flex items-center justify-end gap-3">
+              <TactileButton
+                type="button"
+                onClick={() => definirElementASupprimer(null)}
+                className="min-h-[42px] px-4 py-2 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
+              >
+                Annuler
+              </TactileButton>
+              <TactileButton
+                type="button"
+                disabled={suppressionEnCours}
+                onClick={confirmerSuppression}
+                className="min-h-[42px] px-5 py-2 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {suppressionEnCours ? 'Suppression...' : 'Supprimer'}
+              </TactileButton>
+            </div>
+          </div>
+        )}
+      </AnimatedModal>
     </div>
   );
 }

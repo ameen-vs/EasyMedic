@@ -1,6 +1,12 @@
 // Page de contact d'EasyMedic - Permet aux visiteurs et utilisateurs d'envoyer un message au cabinet
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import {
+  MotionSection,
+  AnimatedAlert,
+  TactileButton,
+} from '../components/MotionPrimitives';
 
 const URL_API_INFOS_CONTACT = 'http://localhost:5000/api/contact/infos';
 const URL_API_CONTACT = 'http://localhost:5000/api/contact';
@@ -15,6 +21,7 @@ const SUJETS_CONTACT = [
 
 export default function Contact() {
   const { utilisateur } = useAuth();
+  const toast = useToast();
 
   // Coordonnées publiques du cabinet (avec valeurs par défaut résilientes)
   const [coordonnees, definirCoordonnees] = useState({
@@ -76,6 +83,7 @@ export default function Contact() {
       ...precedent,
       [name]: value,
     }));
+    if (messageErreur) definirMessageErreur('');
   };
 
   // Soumission du formulaire
@@ -112,9 +120,10 @@ export default function Contact() {
         throw new Error(donnees.message || "Une erreur est survenue lors de l'envoi du message.");
       }
 
-      definirMessageSucces(
-        donnees.message || 'Votre message a bien été envoyé au cabinet EasyMedic.'
-      );
+      const msgSucces =
+        donnees.message || 'Votre message a bien été envoyé au cabinet EasyMedic.';
+      definirMessageSucces(msgSucces);
+      toast.succes(msgSucces, 'Message envoyé');
 
       // Réinitialisation du message tout en conservant éventuellement les coordonnées
       definirFormulaire({
@@ -124,37 +133,40 @@ export default function Contact() {
         message: '',
       });
     } catch (erreur) {
-      definirMessageErreur(
+      const msgErr =
         erreur.message ||
-          'Impossible de joindre le serveur. Veuillez vérifier votre connexion ou réessayer plus tard.'
-      );
+        'Impossible de joindre le serveur. Veuillez vérifier votre connexion ou réessayer plus tard.';
+      definirMessageErreur(msgErr);
+      toast.erreur(msgErr, "Erreur d'envoi");
     } finally {
       definirEnvoiEnCours(false);
     }
   };
 
   return (
-    <div className="flex-1 bg-slate-50 py-10 px-4 sm:px-6 lg:px-8">
+    <div className="flex-1 bg-slate-50 py-8 sm:py-10 px-4 sm:px-6 lg:px-8">
       <div className="max-w-6xl mx-auto space-y-8">
         {/* En-tête de la page */}
-        <div className="text-center max-w-2xl mx-auto space-y-3">
+        <MotionSection className="text-center max-w-2xl mx-auto space-y-3">
           <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-teal-50 text-teal-700 border border-teal-200">
-            Assistance & Écoute
+            Assistance &amp; Écoute
           </span>
           <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
             Contactez le Cabinet <span className="text-teal-600">EasyMedic</span>
           </h1>
           <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
-            Une question sur un praticien, une demande d'assistance ou une proposition de partenariat ?
+            Une question sur un praticien, une demande d&apos;assistance ou une proposition de partenariat ?
             Notre secrétariat médical vous répond dans les meilleurs délais.
           </p>
-        </div>
+        </MotionSection>
 
         {/* Structure principale à 2 colonnes modernes */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Colonne de gauche : Carte d'informations du cabinet */}
-          <div className="lg:col-span-5 bg-gradient-to-br from-teal-700 to-teal-900 rounded-3xl p-8 text-white shadow-xl space-y-8 relative overflow-hidden">
-            {/* Décoration d'arrière-plan */}
+          <MotionSection
+            delay={0.05}
+            className="lg:col-span-5 bg-gradient-to-br from-teal-700 to-teal-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl space-y-8 relative overflow-hidden"
+          >
             <div className="absolute -right-10 -bottom-10 w-48 h-48 bg-teal-500/20 rounded-full blur-2xl pointer-events-none" />
             <div className="absolute -left-10 -top-10 w-40 h-40 bg-teal-400/20 rounded-full blur-xl pointer-events-none" />
 
@@ -190,7 +202,9 @@ export default function Contact() {
                   >
                     {coordonnees.email}
                   </a>
-                  <div className="text-xs text-teal-100/80 mt-1">Réponse garantie sous 24 à 48 heures ouvrées</div>
+                  <div className="text-xs text-teal-100/80 mt-1">
+                    Réponse garantie sous 24 à 48 heures ouvrées
+                  </div>
                 </div>
               </div>
 
@@ -216,7 +230,9 @@ export default function Contact() {
                   >
                     {coordonnees.telephone}
                   </a>
-                  <div className="text-xs text-teal-100/80 mt-1">Accueil téléphonique permanent en journée</div>
+                  <div className="text-xs text-teal-100/80 mt-1">
+                    Accueil téléphonique permanent en journée
+                  </div>
                 </div>
               </div>
 
@@ -245,7 +261,9 @@ export default function Contact() {
                   <p className="text-sm font-medium text-white leading-relaxed">
                     {coordonnees.adresse}
                   </p>
-                  <div className="text-xs text-teal-100/80 mt-1">Accès PMR & parking réservé aux patients</div>
+                  <div className="text-xs text-teal-100/80 mt-1">
+                    Accès PMR &amp; parking réservé aux patients
+                  </div>
                 </div>
               </div>
 
@@ -263,7 +281,7 @@ export default function Contact() {
                 </div>
                 <div>
                   <div className="text-xs uppercase tracking-wider text-teal-200 font-semibold mb-1">
-                    Horaires d'accueil
+                    Horaires d&apos;accueil
                   </div>
                   <p className="text-sm font-medium text-white leading-relaxed">
                     {coordonnees.horaires}
@@ -278,47 +296,67 @@ export default function Contact() {
             {/* Note d'information médicale */}
             <div className="relative z-10 bg-teal-800/60 border border-teal-500/30 rounded-2xl p-4 text-xs text-teal-100 leading-relaxed">
               <span className="font-bold text-white block mb-1">Note importante :</span>
-              En cas d'urgence médicale vitale, veuillez contacter immédiatement le SAMU (141) ou vous présenter au service des urgences le plus proche.
+              En cas d&apos;urgence médicale vitale, veuillez contacter immédiatement le SAMU (141) ou vous présenter au service des urgences le plus proche.
             </div>
-          </div>
+          </MotionSection>
 
           {/* Colonne de droite : Formulaire de contact */}
-          <div className="lg:col-span-7 bg-white rounded-3xl p-8 sm:p-10 shadow-sm border border-slate-200 space-y-6">
+          <MotionSection
+            delay={0.1}
+            className="lg:col-span-7 clinical-card rounded-3xl p-6 sm:p-10 space-y-6"
+          >
             <div>
               <h2 className="text-2xl font-bold tracking-tight text-slate-900">
                 Envoyez-nous un message
               </h2>
               <p className="text-slate-500 text-sm mt-1">
-                Remplissez les informations ci-dessous. Les champs précédés d'un astérisque (*) sont requis.
+                Remplissez les informations ci-dessous. Les champs précédés d&apos;un astérisque (*) sont requis.
               </p>
             </div>
 
-            {/* Bannières de confirmation ou d'erreur */}
-            {messageSucces && (
-              <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-sm flex items-start space-x-3 animate-fadeIn">
-                <svg className="w-5 h-5 text-emerald-600 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
-                </svg>
-                <div>
-                  <p className="font-semibold text-emerald-900">Message transmis avec succès !</p>
-                  <p className="mt-0.5">{messageSucces}</p>
-                </div>
+            {/* Bannières animées de confirmation ou d'erreur */}
+            <AnimatedAlert
+              show={Boolean(messageSucces)}
+              className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-sm flex items-start space-x-3"
+            >
+              <svg
+                className="w-5 h-5 text-emerald-600 mt-0.5 shrink-0"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
+              </svg>
+              <div>
+                <p className="font-semibold text-emerald-900">Message transmis avec succès !</p>
+                <p className="mt-0.5">{messageSucces}</p>
               </div>
-            )}
+            </AnimatedAlert>
 
-            {messageErreur && (
-              <div className="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-sm flex items-start space-x-3 animate-fadeIn">
-                <svg className="w-5 h-5 text-rose-600 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                </svg>
-                <div>
-                  <p className="font-semibold text-rose-900">Erreur lors de l'envoi</p>
-                  <p className="mt-0.5">{messageErreur}</p>
-                </div>
+            <AnimatedAlert
+              show={Boolean(messageErreur)}
+              className="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-sm flex items-start space-x-3"
+            >
+              <svg
+                className="w-5 h-5 text-rose-600 mt-0.5 shrink-0"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+                />
+              </svg>
+              <div>
+                <p className="font-semibold text-rose-900">Erreur lors de l&apos;envoi</p>
+                <p className="mt-0.5">{messageErreur}</p>
               </div>
-            )}
+            </AnimatedAlert>
 
-            <form onSubmit={gererSoumission} className="space-y-5">
+            <form onSubmit={gererSoumission} className="space-y-5" noValidate>
               {/* Nom complet */}
               <div>
                 <label htmlFor="nom" className="block text-sm font-semibold text-slate-700 mb-1.5">
@@ -332,7 +370,7 @@ export default function Contact() {
                   onChange={gererChangementChamp}
                   required
                   placeholder="Ex. Youssef El Amrani"
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-colors text-slate-900 placeholder:text-slate-400 text-sm"
+                  className="w-full min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-colors text-slate-900 placeholder:text-slate-400 text-sm"
                 />
               </div>
 
@@ -349,7 +387,7 @@ export default function Contact() {
                   onChange={gererChangementChamp}
                   required
                   placeholder="Ex. youssef.elamrani@exemple.ma"
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-colors text-slate-900 placeholder:text-slate-400 text-sm"
+                  className="w-full min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-colors text-slate-900 placeholder:text-slate-400 text-sm"
                 />
               </div>
 
@@ -364,7 +402,7 @@ export default function Contact() {
                   value={formulaire.sujet}
                   onChange={gererChangementChamp}
                   required
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-colors text-slate-900 text-sm bg-white"
+                  className="w-full min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-colors text-slate-900 text-sm bg-white"
                 >
                   {SUJETS_CONTACT.map((optionSujet) => (
                     <option key={optionSujet} value={optionSujet}>
@@ -387,16 +425,16 @@ export default function Contact() {
                   onChange={gererChangementChamp}
                   required
                   placeholder="Décrivez votre demande en quelques lignes..."
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-colors text-slate-900 placeholder:text-slate-400 text-sm resize-y"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-colors text-slate-900 placeholder:text-slate-400 text-sm resize-y"
                 />
               </div>
 
               {/* Bouton d'envoi avec état de chargement */}
               <div className="pt-2">
-                <button
+                <TactileButton
                   type="submit"
                   disabled={envoiEnCours}
-                  className="w-full sm:w-auto inline-flex items-center justify-center px-6 py-3 rounded-xl bg-teal-600 hover:bg-teal-700 active:bg-teal-800 text-white font-semibold text-sm shadow-md transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="w-full sm:w-auto min-h-[46px] inline-flex items-center justify-center px-6 py-3 rounded-xl bg-teal-600 hover:bg-teal-700 active:bg-teal-800 text-white font-semibold text-sm shadow-sm transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {envoiEnCours ? (
                     <>
@@ -440,10 +478,10 @@ export default function Contact() {
                       </svg>
                     </>
                   )}
-                </button>
+                </TactileButton>
               </div>
             </form>
-          </div>
+          </MotionSection>
         </div>
       </div>
     </div>

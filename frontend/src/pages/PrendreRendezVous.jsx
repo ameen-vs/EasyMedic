@@ -2,6 +2,17 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import {
+  MotionSection,
+  TactileButton,
+  AnimatedAlert,
+  AnimatedModal,
+} from '../components/MotionPrimitives';
+import {
+  SkeletonBlock,
+  SkeletonSlotsGrid,
+} from '../components/SkeletonLoaders';
 
 const URL_API = 'http://localhost:5000/api';
 
@@ -22,6 +33,7 @@ const formaterDateFr = (chaineDate) => {
 
 export default function PrendreRendezVous() {
   const { utilisateur, jeton } = useAuth();
+  const toast = useToast();
   const [parametresUrl] = useSearchParams();
   const medecinIdInitial = parametresUrl.get('medecinId') || '';
 
@@ -51,6 +63,7 @@ export default function PrendreRendezVous() {
   const [envoiEnCours, definirEnvoiEnCours] = useState(false);
   const [messageSucces, definirMessageSucces] = useState('');
   const [messageErreur, definirMessageErreur] = useState('');
+  const [confirmationRdv, definirConfirmationRdv] = useState(null);
 
   // Chargement des patients si SECRETAIRE ou ADMIN
   useEffect(() => {
@@ -238,15 +251,28 @@ export default function PrendreRendezVous() {
         throw new Error(donnees.message || 'Impossible de confirmer le rendez-vous.');
       }
 
-      definirMessageSucces(
+      const msg =
         donnees.message ||
-          `Rendez-vous confirmé le ${formaterDateFr(dateRdv)} de ${creneauSelectionne.heure_debut} à ${creneauSelectionne.heure_fin}.`
-      );
+        `Rendez-vous confirmé le ${formaterDateFr(dateRdv)} de ${creneauSelectionne.heure_debut} à ${creneauSelectionne.heure_fin}.`;
+
+      definirMessageSucces(msg);
+      toast.succes(msg, 'Rendez-vous confirmé');
+      definirConfirmationRdv({
+        medecin: medecinActif
+          ? `Dr. ${medecinActif.prenom} ${medecinActif.nom}`
+          : 'Praticien',
+        specialite: medecinActif?.specialite || '',
+        date: formaterDateFr(dateRdv),
+        heureDebut: creneauSelectionne.heure_debut,
+        heureFin: creneauSelectionne.heure_fin,
+        motif: motif.trim(),
+      });
       definirMotif('');
       definirCreneauSelectionne(null);
       await chargerCreneaux();
     } catch (erreur) {
       definirMessageErreur(erreur.message);
+      toast.erreur(erreur.message, 'Réservation impossible');
       await chargerCreneaux();
     } finally {
       definirEnvoiEnCours(false);
@@ -256,12 +282,12 @@ export default function PrendreRendezVous() {
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 w-full">
       {/* En-tête */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <MotionSection className="clinical-card rounded-2xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="inline-flex items-center px-3 py-0.5 rounded-full text-xs font-semibold bg-teal-50 text-teal-700 border border-teal-200 mb-2">
             Réservation en ligne
           </div>
-          <h1 className="text-2xl font-bold text-slate-900">
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
             Prendre un rendez-vous
           </h1>
           <p className="text-sm text-slate-500 mt-1">
@@ -271,35 +297,37 @@ export default function PrendreRendezVous() {
 
         <Link
           to="/mes-rendez-vous"
-          className="inline-flex items-center px-4 py-2 rounded-xl text-sm font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 transition-colors self-start sm:self-auto"
+          className="min-h-[42px] inline-flex items-center px-4 py-2 rounded-xl text-sm font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 transition-colors self-start sm:self-auto"
         >
           Voir mes rendez-vous
         </Link>
-      </div>
+      </MotionSection>
 
-      {/* Alertes globales */}
-      {messageSucces && (
-        <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm text-emerald-800">
-          <span className="font-medium">{messageSucces}</span>
-          <Link
-            to="/mes-rendez-vous"
-            className="inline-flex items-center px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors self-start sm:self-auto"
-          >
-            Consulter mes rendez-vous
-          </Link>
-        </div>
-      )}
+      {/* Alertes animées */}
+      <AnimatedAlert
+        show={Boolean(messageSucces)}
+        className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm text-emerald-800"
+      >
+        <span className="font-medium">{messageSucces}</span>
+        <Link
+          to="/mes-rendez-vous"
+          className="min-h-[38px] inline-flex items-center px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors self-start sm:self-auto"
+        >
+          Consulter mes rendez-vous
+        </Link>
+      </AnimatedAlert>
 
-      {messageErreur && (
-        <div className="rounded-2xl bg-rose-50 border border-rose-200 p-4 text-sm text-rose-800 font-medium">
-          {messageErreur}
-        </div>
-      )}
+      <AnimatedAlert
+        show={Boolean(messageErreur)}
+        className="rounded-2xl bg-rose-50 border border-rose-200 p-4 text-sm text-rose-800 font-medium"
+      >
+        {messageErreur}
+      </AnimatedAlert>
 
-      <form onSubmit={gererConfirmationRendezVous} className="space-y-6">
+      <form onSubmit={gererConfirmationRendezVous} className="space-y-6" noValidate>
         {/* Sélecteur de patient pour SECRETAIRE / ADMIN */}
         {estSecretaireOuAdmin && (
-          <section className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-3">
+          <MotionSection delay={0.04} className="clinical-card rounded-2xl p-6 space-y-3">
             <label
               htmlFor="select-patient"
               className="block text-sm font-bold text-slate-900"
@@ -307,14 +335,14 @@ export default function PrendreRendezVous() {
               Sélectionner le patient concerné *
             </label>
             {chargementPatients ? (
-              <p className="text-sm text-slate-500">Chargement de la liste des patients...</p>
+              <SkeletonBlock className="h-11 w-full" />
             ) : (
               <select
                 id="select-patient"
                 required
                 value={patientSelectionneId}
                 onChange={(e) => definirPatientSelectionneId(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600"
               >
                 <option value="">-- Choisir un patient --</option>
                 {listePatients.map((patient) => (
@@ -325,13 +353,13 @@ export default function PrendreRendezVous() {
                 ))}
               </select>
             )}
-          </section>
+          </MotionSection>
         )}
 
         {/* Étape 1 — Choix du praticien */}
-        <section className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-5">
+        <MotionSection delay={0.06} className="clinical-card rounded-2xl p-6 space-y-5">
           <div className="flex items-center space-x-3">
-            <span className="w-7 h-7 rounded-full bg-teal-600 text-white text-xs font-bold flex items-center justify-center">
+            <span className="w-7 h-7 rounded-full bg-teal-600 text-white text-xs font-bold flex items-center justify-center shrink-0">
               1
             </span>
             <h2 className="text-lg font-bold text-slate-900">
@@ -351,7 +379,7 @@ export default function PrendreRendezVous() {
                 id="filtre-specialite"
                 value={specialiteFiltre}
                 onChange={(e) => definirSpecialiteFiltre(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600"
               >
                 <option value="">Toutes les spécialités</option>
                 {specialitesDisponibles.map((spec) => (
@@ -370,7 +398,7 @@ export default function PrendreRendezVous() {
                 Médecin *
               </label>
               {chargementMedecins ? (
-                <p className="text-sm text-slate-500 py-2">Chargement des médecins...</p>
+                <SkeletonBlock className="h-11 w-full" />
               ) : (
                 <select
                   id="select-medecin"
@@ -381,7 +409,7 @@ export default function PrendreRendezVous() {
                     definirMessageSucces('');
                     definirMessageErreur('');
                   }}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                  className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600"
                 >
                   {medecinsFiltres.length === 0 && (
                     <option value="">Aucun médecin trouvé</option>
@@ -397,7 +425,7 @@ export default function PrendreRendezVous() {
           </div>
 
           {medecinActif && (
-            <div className="flex flex-wrap items-center gap-4 bg-teal-50/70 border border-teal-200 rounded-xl px-4 py-3 text-sm">
+            <div className="flex flex-wrap items-center gap-4 bg-teal-50/70 border border-teal-200 rounded-xl px-4 py-3 text-sm tabular-nums">
               <div>
                 <span className="text-slate-500">Praticien : </span>
                 <span className="font-bold text-slate-900">
@@ -420,12 +448,12 @@ export default function PrendreRendezVous() {
               </div>
             </div>
           )}
-        </section>
+        </MotionSection>
 
         {/* Étape 2 — Choix de la date et du créneau libre */}
-        <section className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-5">
+        <MotionSection delay={0.08} className="clinical-card rounded-2xl p-6 space-y-5">
           <div className="flex items-center space-x-3">
-            <span className="w-7 h-7 rounded-full bg-teal-600 text-white text-xs font-bold flex items-center justify-center">
+            <span className="w-7 h-7 rounded-full bg-teal-600 text-white text-xs font-bold flex items-center justify-center shrink-0">
               2
             </span>
             <h2 className="text-lg font-bold text-slate-900">
@@ -447,7 +475,7 @@ export default function PrendreRendezVous() {
               min={obtenirDateAujourdhui()}
               value={dateRdv}
               onChange={(e) => definirDateRdv(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600"
+              className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600"
             />
           </div>
 
@@ -456,49 +484,50 @@ export default function PrendreRendezVous() {
               Créneaux disponibles le {formaterDateFr(dateRdv)} :
             </p>
 
-            {erreurCreneaux && (
-              <div className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-800">
-                {erreurCreneaux}
-              </div>
-            )}
+            <AnimatedAlert
+              show={Boolean(erreurCreneaux)}
+              className="mb-3 rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-800"
+            >
+              {erreurCreneaux}
+            </AnimatedAlert>
 
             {chargementCreneaux ? (
-              <p className="text-sm text-slate-500">Recherche des créneaux disponibles...</p>
+              <SkeletonSlotsGrid count={10} />
             ) : creneauxLibres.length === 0 ? (
               <div className="rounded-xl bg-slate-50 border border-dashed border-slate-300 p-5 text-center text-sm text-slate-500">
                 Aucun créneau libre disponible à cette date pour ce praticien. Veuillez choisir un autre jour.
               </div>
             ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-2.5">
+              <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-2.5 tabular-nums">
                 {creneauxLibres.map((creneau) => {
                   const estSelectionne =
                     creneauSelectionne?.heure_debut === creneau.heure_debut &&
                     creneauSelectionne?.heure_fin === creneau.heure_fin;
 
                   return (
-                    <button
+                    <TactileButton
                       key={`${creneau.heure_debut}-${creneau.heure_fin}`}
                       type="button"
                       onClick={() => definirCreneauSelectionne(creneau)}
-                      className={`px-3 py-2.5 rounded-xl text-sm font-semibold border transition-all cursor-pointer ${
+                      className={`min-h-[44px] px-3 py-2.5 rounded-xl text-sm font-semibold border transition-all cursor-pointer ${
                         estSelectionne
-                          ? 'bg-[#0D6E6E] text-white border-[#0D6E6E] shadow-sm'
-                          : 'bg-teal-50/70 text-teal-800 border-teal-200 hover:bg-teal-100'
+                          ? 'bg-teal-700 text-white border-teal-700 shadow-sm ring-2 ring-teal-500/30'
+                          : 'bg-teal-50/70 text-teal-800 border-teal-200 hover:bg-teal-100 hover:border-teal-300'
                       }`}
                     >
                       {creneau.heure_debut} &ndash; {creneau.heure_fin}
-                    </button>
+                    </TactileButton>
                   );
                 })}
               </div>
             )}
           </div>
-        </section>
+        </MotionSection>
 
         {/* Étape 3 — Motif & Validation */}
-        <section className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-5">
+        <MotionSection delay={0.1} className="clinical-card rounded-2xl p-6 space-y-5">
           <div className="flex items-center space-x-3">
-            <span className="w-7 h-7 rounded-full bg-teal-600 text-white text-xs font-bold flex items-center justify-center">
+            <span className="w-7 h-7 rounded-full bg-teal-600 text-white text-xs font-bold flex items-center justify-center shrink-0">
               3
             </span>
             <h2 className="text-lg font-bold text-slate-900">
@@ -519,16 +548,19 @@ export default function PrendreRendezVous() {
               required
               maxLength={255}
               value={motif}
-              onChange={(e) => definirMotif(e.target.value)}
+              onChange={(e) => {
+                definirMotif(e.target.value);
+                if (messageErreur) definirMessageErreur('');
+              }}
               placeholder="Ex. : Consultation de suivi, bilan annuel, douleur abdominale..."
-              className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600"
+              className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600"
             />
           </div>
 
           {/* Récapitulatif */}
           <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-2 text-sm">
             <p className="font-bold text-slate-900">Récapitulatif du rendez-vous</p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-600">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-600 tabular-nums">
               {estSecretaireOuAdmin && (
                 <p>
                   Patient :{' '}
@@ -572,15 +604,80 @@ export default function PrendreRendezVous() {
             </div>
           </div>
 
-          <button
+          <TactileButton
             type="submit"
             disabled={envoiEnCours || !creneauSelectionne || !medecinSelectionneId}
-            className="w-full rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white font-semibold text-sm py-3 px-4 transition-colors cursor-pointer"
+            className="w-full min-h-[48px] rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white font-semibold text-sm py-3 px-4 shadow-xs transition-colors cursor-pointer"
           >
             {envoiEnCours ? 'Confirmation en cours...' : 'Confirmer le rendez-vous'}
-          </button>
-        </section>
+          </TactileButton>
+        </MotionSection>
       </form>
+
+      {/* Modale animée de confirmation de rendez-vous */}
+      <AnimatedModal
+        open={Boolean(confirmationRdv)}
+        onClose={() => definirConfirmationRdv(null)}
+        title="Rendez-vous confirmé"
+        subtitle="Votre créneau médical a bien été enregistré dans l'agenda du cabinet."
+        maxWidth="max-w-md"
+      >
+        {confirmationRdv && (
+          <div className="space-y-5">
+            <div className="flex items-center gap-3 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900">
+              <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2.2"
+                    d="M5 13l4 4L19 7"
+                  />
+                </svg>
+              </div>
+              <div className="text-xs sm:text-sm">
+                <p className="font-bold">Réservation validée</p>
+                <p className="text-emerald-700">Vous pouvez consulter ce rendez-vous à tout moment.</p>
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-2 text-sm tabular-nums">
+              <p className="font-bold text-slate-900">{confirmationRdv.medecin}</p>
+              {confirmationRdv.specialite && (
+                <p className="text-xs text-teal-700 font-semibold">{confirmationRdv.specialite}</p>
+              )}
+              <p className="text-slate-700">
+                Date : <span className="font-semibold">{confirmationRdv.date}</span>
+              </p>
+              <p className="text-slate-700">
+                Horaire :{' '}
+                <span className="font-semibold text-teal-700">
+                  {confirmationRdv.heureDebut} – {confirmationRdv.heureFin}
+                </span>
+              </p>
+              <p className="text-xs text-slate-500 pt-1 border-t border-slate-200">
+                Motif : {confirmationRdv.motif}
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2.5">
+              <TactileButton
+                type="button"
+                onClick={() => definirConfirmationRdv(null)}
+                className="min-h-[42px] px-4 py-2 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
+              >
+                Nouvelle réservation
+              </TactileButton>
+              <Link
+                to="/mes-rendez-vous"
+                className="min-h-[42px] inline-flex items-center justify-center px-5 py-2 rounded-xl text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 transition-colors"
+              >
+                Voir mes rendez-vous
+              </Link>
+            </div>
+          </div>
+        )}
+      </AnimatedModal>
     </div>
   );
 }

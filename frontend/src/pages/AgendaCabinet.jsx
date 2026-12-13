@@ -1,15 +1,25 @@
 // Tableau de bord du cabinet, agenda quotidien et gestion de la file d'attente
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
+import { motion, AnimatePresence } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import {
+  MotionSection,
+  InteractiveCard,
+  TactileButton,
+  AnimatedAlert,
+  EASING_CLINICAL,
+} from '../components/MotionPrimitives';
+import {
+  SkeletonBlock,
+  SkeletonAgendaTable,
+} from '../components/SkeletonLoaders';
 
 const URL_API_AGENDA = 'http://localhost:5000/api/agenda';
 const URL_API_MEDECINS = 'http://localhost:5000/api/medecins';
 const INTERVALLE_RAFRAICHISSEMENT_MS = 30000;
 
-/**
- * Retourne une date décalée de `decalageJours` au format AAAA-MM-JJ (heure locale).
- */
 const obtenirDateDecaleeIso = (decalageJours = 0) => {
   const date = new Date();
   date.setDate(date.getDate() + decalageJours);
@@ -19,9 +29,6 @@ const obtenirDateDecaleeIso = (decalageJours = 0) => {
   return `${annee}-${mois}-${jour}`;
 };
 
-/**
- * Formate une date AAAA-MM-JJ en libellé lisible en français.
- */
 const formaterDateLongueFr = (chaineDate) => {
   if (!chaineDate) return '';
   const parties = chaineDate.split('-');
@@ -39,9 +46,6 @@ const formaterDateLongueFr = (chaineDate) => {
   });
 };
 
-/**
- * Retourne le libellé et les classes Tailwind du badge selon le statut du rendez-vous.
- */
 const obtenirBadgeStatut = (statut) => {
   switch (statut) {
     case 'CONFIRME':
@@ -84,6 +88,7 @@ const obtenirBadgeStatut = (statut) => {
 
 export default function AgendaCabinet() {
   const { utilisateur, jeton } = useAuth();
+  const toast = useToast();
 
   const [dateSelectionnee, definirDateSelectionnee] = useState(() => obtenirDateDecaleeIso(0));
   const [medecinFiltreId, definirMedecinFiltreId] = useState('');
@@ -224,10 +229,13 @@ export default function AgendaCabinet() {
         throw new Error(donnees.message || 'Impossible de mettre à jour le statut.');
       }
 
-      definirMessageSucces(donnees.message || 'Statut mis à jour avec succès.');
+      const msg = donnees.message || 'Statut mis à jour avec succès.';
+      definirMessageSucces(msg);
+      toast.succes(msg, 'File d’attente mise à jour');
       await chargerAgenda(true);
     } catch (erreur) {
       definirMessageErreur(erreur.message);
+      toast.erreur(erreur.message, 'Mise à jour impossible');
     } finally {
       definirMiseAJourId(null);
     }
@@ -245,14 +253,11 @@ export default function AgendaCabinet() {
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 w-full">
       {/* En-tête et barre de pilotage supérieure */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-5">
+      <MotionSection className="clinical-card rounded-2xl p-6 space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div>
             <div className="flex items-center space-x-2.5">
-              <span
-                className="inline-flex items-center justify-center w-9 h-9 rounded-xl text-white font-bold shadow-xs"
-                style={{ backgroundColor: '#0D6E6E' }}
-              >
+              <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-teal-700 text-white font-bold shadow-xs shrink-0">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path
                     strokeLinecap="round"
@@ -262,14 +267,14 @@ export default function AgendaCabinet() {
                   />
                 </svg>
               </span>
-              <h1 className="text-2xl font-bold text-slate-900">
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
                 Agenda du Cabinet &amp; File d&apos;Attente
               </h1>
             </div>
-            <p className="text-sm text-slate-500 mt-1 capitalize">
-              {formaterDateLongueFr(dateSelectionnee)}
+            <p className="text-sm text-slate-500 mt-1 capitalize flex flex-wrap items-center gap-x-3">
+              <span>{formaterDateLongueFr(dateSelectionnee)}</span>
               {derniereSynchronisation && (
-                <span className="normal-case text-xs text-slate-400 ml-3">
+                <span className="normal-case text-xs text-slate-400 tabular-nums">
                   (Actualisé à{' '}
                   {derniereSynchronisation.toLocaleTimeString('fr-FR', {
                     hour: '2-digit',
@@ -284,18 +289,20 @@ export default function AgendaCabinet() {
 
           <div className="flex flex-wrap items-center gap-2.5">
             {peutFiltrerMedecins && (
-              <Link
-                to="/prendre-rdv"
-                className="inline-flex items-center px-3.5 py-2 rounded-xl text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 shadow-xs transition-colors"
-              >
-                + Nouveau rendez-vous
-              </Link>
+              <motion.div whileTap={{ scale: 0.98 }}>
+                <Link
+                  to="/prendre-rdv"
+                  className="min-h-[42px] inline-flex items-center px-3.5 py-2 rounded-xl text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 shadow-xs transition-colors"
+                >
+                  + Nouveau rendez-vous
+                </Link>
+              </motion.div>
             )}
-            <button
+            <TactileButton
               type="button"
               onClick={() => chargerAgenda(false)}
               disabled={chargement || actualisationSilencieuse}
-              className="inline-flex items-center px-3.5 py-2 rounded-xl text-sm font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 transition-colors cursor-pointer disabled:opacity-60"
+              className="min-h-[42px] inline-flex items-center px-3.5 py-2 rounded-xl text-sm font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 transition-colors cursor-pointer disabled:opacity-60"
             >
               <svg
                 className={`w-4 h-4 mr-1.5 ${
@@ -313,7 +320,7 @@ export default function AgendaCabinet() {
                 />
               </svg>
               Actualiser
-            </button>
+            </TactileButton>
           </div>
         </div>
 
@@ -328,34 +335,34 @@ export default function AgendaCabinet() {
               type="date"
               value={dateSelectionnee}
               onChange={(evenement) => definirDateSelectionnee(evenement.target.value)}
-              className="px-3 py-2 rounded-xl border border-slate-300 text-sm text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+              className="min-h-[42px] px-3 py-2 rounded-xl border border-slate-300 text-sm text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
             />
-            <button
+            <TactileButton
               type="button"
               onClick={() => definirDateSelectionnee(aujourdhuiIso)}
-              className={`px-3 py-2 rounded-xl text-sm font-medium border transition-colors cursor-pointer ${
+              className={`min-h-[42px] px-3.5 py-2 rounded-xl text-sm font-semibold border transition-colors cursor-pointer ${
                 dateSelectionnee === aujourdhuiIso
                   ? 'bg-teal-600 text-white border-teal-600 shadow-xs'
                   : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
               }`}
             >
               Aujourd&apos;hui
-            </button>
-            <button
+            </TactileButton>
+            <TactileButton
               type="button"
               onClick={() => definirDateSelectionnee(demainIso)}
-              className={`px-3 py-2 rounded-xl text-sm font-medium border transition-colors cursor-pointer ${
+              className={`min-h-[42px] px-3.5 py-2 rounded-xl text-sm font-semibold border transition-colors cursor-pointer ${
                 dateSelectionnee === demainIso
                   ? 'bg-teal-600 text-white border-teal-600 shadow-xs'
                   : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
               }`}
             >
               Demain
-            </button>
+            </TactileButton>
           </div>
 
           {peutFiltrerMedecins && (
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
               <label htmlFor="filtre-praticien" className="text-sm font-medium text-slate-700 shrink-0">
                 Praticien :
               </label>
@@ -363,7 +370,7 @@ export default function AgendaCabinet() {
                 id="filtre-praticien"
                 value={medecinFiltreId}
                 onChange={(evenement) => definirMedecinFiltreId(evenement.target.value)}
-                className="px-3 py-2 rounded-xl border border-slate-300 text-sm text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 min-w-[220px]"
+                className="min-h-[42px] px-3 py-2 rounded-xl border border-slate-300 text-sm text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 sm:min-w-[220px]"
               >
                 <option value="">Tous les praticiens du cabinet</option>
                 {listeMedecins.map((medecin) => (
@@ -375,206 +382,229 @@ export default function AgendaCabinet() {
             </div>
           )}
         </div>
-      </div>
+      </MotionSection>
 
       {/* Messages de retour */}
-      {messageErreur && (
-        <div className="bg-rose-50 border border-rose-200 text-rose-800 rounded-xl px-4 py-3 text-sm font-medium flex items-center justify-between">
-          <span>{messageErreur}</span>
-          <button
-            type="button"
-            onClick={() => definirMessageErreur('')}
-            className="text-rose-600 hover:text-rose-800 font-bold ml-4 cursor-pointer"
-          >
-            &times;
-          </button>
-        </div>
-      )}
+      <AnimatedAlert
+        show={Boolean(messageErreur)}
+        className="bg-rose-50 border border-rose-200 text-rose-800 rounded-xl px-4 py-3 text-sm font-medium flex items-center justify-between"
+      >
+        <span>{messageErreur}</span>
+        <button
+          type="button"
+          onClick={() => definirMessageErreur('')}
+          aria-label="Fermer"
+          className="text-rose-600 hover:text-rose-800 font-bold ml-4 cursor-pointer"
+        >
+          &times;
+        </button>
+      </AnimatedAlert>
 
-      {messageSucces && (
-        <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl px-4 py-3 text-sm font-medium flex items-center justify-between">
-          <span>{messageSucces}</span>
-          <button
-            type="button"
-            onClick={() => definirMessageSucces('')}
-            className="text-emerald-600 hover:text-emerald-800 font-bold ml-4 cursor-pointer"
-          >
-            &times;
-          </button>
-        </div>
-      )}
+      <AnimatedAlert
+        show={Boolean(messageSucces)}
+        className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl px-4 py-3 text-sm font-medium flex items-center justify-between"
+      >
+        <span>{messageSucces}</span>
+        <button
+          type="button"
+          onClick={() => definirMessageSucces('')}
+          aria-label="Fermer"
+          className="text-emerald-600 hover:text-emerald-800 font-bold ml-4 cursor-pointer"
+        >
+          &times;
+        </button>
+      </AnimatedAlert>
 
       {/* 4 cartes d'indicateurs clés (KPI) du jour */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-slate-500">Total rendez-vous</span>
-            <span className="w-9 h-9 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center font-bold">
-              {statistiques.total}
-            </span>
-          </div>
-          <p className="text-3xl font-bold text-slate-900 mt-2">{statistiques.total}</p>
-          <p className="text-xs text-slate-400 mt-1">
-            Dont {statistiques.confirmes} confirmé(s) et {statistiques.annules} annulé(s)
-          </p>
+      {chargement ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={`skel-kpi-${i}`} className="clinical-card rounded-2xl p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <SkeletonBlock className="h-4 w-28" />
+                <SkeletonBlock className="w-9 h-9 rounded-xl" />
+              </div>
+              <SkeletonBlock className="h-8 w-12" />
+              <SkeletonBlock className="h-3 w-36" />
+            </div>
+          ))}
         </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 tabular-nums">
+          <InteractiveCard className="clinical-card rounded-2xl p-5">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-medium text-slate-500">Total rendez-vous</span>
+              <span className="w-9 h-9 rounded-xl bg-teal-50 text-teal-700 border border-teal-100 flex items-center justify-center font-bold">
+                {statistiques.total}
+              </span>
+            </div>
+            <p className="text-3xl font-bold text-slate-900 mt-2">{statistiques.total}</p>
+            <p className="text-xs text-slate-400 mt-1">
+              Dont {statistiques.confirmes} confirmé(s) et {statistiques.annules} annulé(s)
+            </p>
+          </InteractiveCard>
 
-        <div className="bg-white rounded-2xl border border-amber-200 p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-amber-800">En salle d&apos;attente</span>
-            <span className="w-9 h-9 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center font-bold">
-              {statistiques.en_salle}
-            </span>
-          </div>
-          <p className="text-3xl font-bold text-amber-700 mt-2">{statistiques.en_salle}</p>
-          <p className="text-xs text-amber-600/80 mt-1">Patients arrivés au cabinet</p>
-        </div>
+          <InteractiveCard className="clinical-card rounded-2xl border-amber-200 p-5">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-medium text-amber-800">En salle d&apos;attente</span>
+              <span className="w-9 h-9 rounded-xl bg-amber-50 text-amber-700 border border-amber-100 flex items-center justify-center font-bold">
+                {statistiques.en_salle}
+              </span>
+            </div>
+            <p className="text-3xl font-bold text-amber-700 mt-2">{statistiques.en_salle}</p>
+            <p className="text-xs text-amber-600/80 mt-1">Patients arrivés au cabinet</p>
+          </InteractiveCard>
 
-        <div className="bg-white rounded-2xl border border-emerald-200 p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-emerald-800">En consultation</span>
-            <span className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold">
-              {statistiques.en_cours}
-            </span>
-          </div>
-          <p className="text-3xl font-bold text-emerald-700 mt-2">{statistiques.en_cours}</p>
-          <p className="text-xs text-emerald-600/80 mt-1">Visite médicale en cours</p>
-        </div>
+          <InteractiveCard className="clinical-card rounded-2xl border-emerald-200 p-5">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-medium text-emerald-800">En consultation</span>
+              <span className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-100 flex items-center justify-center font-bold">
+                {statistiques.en_cours}
+              </span>
+            </div>
+            <p className="text-3xl font-bold text-emerald-700 mt-2">{statistiques.en_cours}</p>
+            <p className="text-xs text-emerald-600/80 mt-1">Visite médicale en cours</p>
+          </InteractiveCard>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-slate-600">Consultations terminées</span>
-            <span className="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center font-bold">
-              {statistiques.termines}
-            </span>
-          </div>
-          <p className="text-3xl font-bold text-slate-800 mt-2">{statistiques.termines}</p>
-          <p className="text-xs text-slate-400 mt-1">Passages clôturés ce jour</p>
+          <InteractiveCard className="clinical-card rounded-2xl p-5">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-medium text-slate-600">Consultations terminées</span>
+              <span className="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center font-bold">
+                {statistiques.termines}
+              </span>
+            </div>
+            <p className="text-3xl font-bold text-slate-800 mt-2">{statistiques.termines}</p>
+            <p className="text-xs text-slate-400 mt-1">Passages clôturés ce jour</p>
+          </InteractiveCard>
         </div>
-      </div>
+      )}
 
       {/* Encart « File d'attente en direct » */}
-      <section className="bg-white rounded-2xl border border-teal-200 shadow-xs overflow-hidden">
-        <div
-          className="px-6 py-4 border-b border-teal-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-          style={{ backgroundColor: '#F0FDFA' }}
-        >
+      <MotionSection delay={0.05} className="clinical-card rounded-2xl border-teal-200 overflow-hidden">
+        <div className="px-6 py-4 border-b border-teal-100 bg-teal-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-center space-x-2.5">
             <span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
             <h2 className="text-base font-bold text-teal-900">
               File d&apos;attente en direct
             </h2>
           </div>
-          <span className="text-xs font-semibold text-teal-700">
+          <span className="text-xs font-semibold text-teal-700 tabular-nums">
             {fileAttenteEnDirect.length} patient(s) présent(s) au cabinet
           </span>
         </div>
 
-        {fileAttenteEnDirect.length === 0 ? (
+        {chargement ? (
+          <SkeletonAgendaTable rows={2} />
+        ) : fileAttenteEnDirect.length === 0 ? (
           <div className="px-6 py-6 text-sm text-slate-500 text-center">
             Aucun patient en salle d&apos;attente ou en consultation pour le moment.
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
-            {fileAttenteEnDirect.map((rdv) => {
-              const estEnConsultation = rdv.statut === 'EN_COURS';
-              const estEnTraitement = miseAJourId === rdv.id;
+            <AnimatePresence initial={false}>
+              {fileAttenteEnDirect.map((rdv) => {
+                const estEnConsultation = rdv.statut === 'EN_COURS';
+                const estEnTraitement = miseAJourId === rdv.id;
 
-              return (
-                <div
-                  key={`file-${rdv.id}`}
-                  className={`px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
-                    estEnConsultation ? 'bg-emerald-50/40' : 'bg-amber-50/30'
-                  }`}
-                >
-                  <div className="flex items-start sm:items-center gap-4">
-                    <div className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-center shrink-0">
-                      <span className="block text-sm font-bold text-slate-900">
-                        {rdv.heure_debut}
-                      </span>
-                      <span className="block text-[11px] text-slate-400">Passage</span>
-                    </div>
-
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-bold text-slate-900">
-                          {rdv.patient_prenom} {rdv.patient_nom}
+                return (
+                  <motion.div
+                    key={`file-${rdv.id}`}
+                    layout
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.2, ease: EASING_CLINICAL }}
+                    className={`px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                      estEnConsultation ? 'bg-emerald-50/40' : 'bg-amber-50/30'
+                    }`}
+                  >
+                    <div className="flex items-start sm:items-center gap-4">
+                      <div className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-center shrink-0 tabular-nums">
+                        <span className="block text-sm font-bold text-slate-900">
+                          {rdv.heure_debut}
                         </span>
-                        <span className="text-xs font-mono px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200">
-                          {rdv.patient_numero_dossier}
-                        </span>
-                        <span
-                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
-                            estEnConsultation
-                              ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                              : 'bg-amber-50 text-amber-800 border-amber-300'
-                          }`}
-                        >
-                          {estEnConsultation ? 'En consultation' : "En salle d'attente"}
-                        </span>
+                        <span className="block text-[11px] text-slate-400">Passage</span>
                       </div>
-                      <p className="text-xs text-slate-500 mt-1">
-                        Dr. {rdv.medecin_prenom} {rdv.medecin_nom} ({rdv.medecin_specialite})
-                        {rdv.motif ? ` — ${rdv.motif}` : ''}
-                      </p>
+
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold text-slate-900">
+                            {rdv.patient_prenom} {rdv.patient_nom}
+                          </span>
+                          <span className="text-xs font-mono px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200">
+                            {rdv.patient_numero_dossier}
+                          </span>
+                          <span
+                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                              estEnConsultation
+                                ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                                : 'bg-amber-50 text-amber-800 border-amber-300'
+                            }`}
+                          >
+                            {estEnConsultation ? 'En consultation' : "En salle d'attente"}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-500 mt-1">
+                          Dr. {rdv.medecin_prenom} {rdv.medecin_nom} ({rdv.medecin_specialite})
+                          {rdv.motif ? ` — ${rdv.motif}` : ''}
+                        </p>
+                      </div>
                     </div>
-                  </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    {rdv.statut === 'EN_SALLE' && (
-                      <button
-                        type="button"
-                        disabled={estEnTraitement}
-                        onClick={() => changerStatutRendezVous(rdv.id, 'EN_COURS')}
-                        className="px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-teal-600 hover:bg-teal-700 shadow-xs transition-colors cursor-pointer disabled:opacity-60"
-                      >
-                        {estEnTraitement ? 'Mise à jour...' : 'Appeler en consultation'}
-                      </button>
-                    )}
-
-                    {rdv.statut === 'EN_COURS' && (
-                      <button
-                        type="button"
-                        disabled={estEnTraitement}
-                        onClick={() => changerStatutRendezVous(rdv.id, 'TERMINE')}
-                        className="px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-xs transition-colors cursor-pointer disabled:opacity-60"
-                      >
-                        {estEnTraitement ? 'Mise à jour...' : 'Terminer la visite'}
-                      </button>
-                    )}
-
-                    {peutRedigerConsultation &&
-                      (rdv.statut === 'EN_COURS' || rdv.statut === 'EN_SALLE') && (
-                        <Link
-                          to={`/consultations/nouvelle/${rdv.id}`}
-                          className="px-3.5 py-2 rounded-xl text-xs font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-300 transition-colors"
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      {rdv.statut === 'EN_SALLE' && (
+                        <TactileButton
+                          type="button"
+                          disabled={estEnTraitement}
+                          onClick={() => changerStatutRendezVous(rdv.id, 'EN_COURS')}
+                          className="min-h-[38px] px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-teal-600 hover:bg-teal-700 shadow-xs transition-colors cursor-pointer disabled:opacity-60"
                         >
-                          Rédiger consultation
-                        </Link>
+                          {estEnTraitement ? 'Mise à jour...' : 'Appeler en consultation'}
+                        </TactileButton>
                       )}
-                  </div>
-                </div>
-              );
-            })}
+
+                      {rdv.statut === 'EN_COURS' && (
+                        <TactileButton
+                          type="button"
+                          disabled={estEnTraitement}
+                          onClick={() => changerStatutRendezVous(rdv.id, 'TERMINE')}
+                          className="min-h-[38px] px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-xs transition-colors cursor-pointer disabled:opacity-60"
+                        >
+                          {estEnTraitement ? 'Mise à jour...' : 'Terminer la visite'}
+                        </TactileButton>
+                      )}
+
+                      {peutRedigerConsultation &&
+                        (rdv.statut === 'EN_COURS' || rdv.statut === 'EN_SALLE') && (
+                          <Link
+                            to={`/consultations/nouvelle/${rdv.id}`}
+                            className="min-h-[38px] inline-flex items-center px-3.5 py-2 rounded-xl text-xs font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-300 transition-colors"
+                          >
+                            Rédiger consultation
+                          </Link>
+                        )}
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
           </div>
         )}
-      </section>
+      </MotionSection>
 
       {/* Planning chronologique complet de la journée */}
-      <section className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <MotionSection delay={0.08} className="clinical-card rounded-2xl overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
           <h2 className="text-base font-bold text-slate-900">
             Planning chronologique de la journée
           </h2>
-          <span className="text-xs font-medium text-slate-500">
+          <span className="text-xs font-medium text-slate-500 tabular-nums">
             {rendezVous.length} créneau(x) affiché(s)
           </span>
         </div>
 
         {chargement ? (
-          <div className="px-6 py-12 text-center text-sm text-slate-500">
-            Chargement de l&apos;agenda en cours...
-          </div>
+          <SkeletonAgendaTable rows={5} />
         ) : rendezVous.length === 0 ? (
           <div className="px-6 py-12 text-center space-y-2">
             <p className="text-sm font-medium text-slate-700">
@@ -605,16 +635,14 @@ export default function AgendaCabinet() {
 
                   return (
                     <tr key={rdv.id} className="hover:bg-slate-50/70 transition-colors">
-                      {/* Créneau horaire */}
-                      <td className="py-4 px-4 whitespace-nowrap align-top">
+                      <td className="py-4 px-4 whitespace-nowrap align-top tabular-nums">
                         <span className="font-bold text-slate-900">
                           {rdv.heure_debut} – {rdv.heure_fin}
                         </span>
                       </td>
 
-                      {/* Informations patient */}
                       <td className="py-4 px-4 align-top">
-                        <div className="font-semibold text-slate-900">
+                        <div className="font-semibold text-slate-900 whitespace-nowrap">
                           {rdv.patient_prenom} {rdv.patient_nom}
                         </div>
                         <div className="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-2">
@@ -637,22 +665,19 @@ export default function AgendaCabinet() {
                         )}
                       </td>
 
-                      {/* Praticien */}
-                      <td className="py-4 px-4 align-top">
+                      <td className="py-4 px-4 align-top whitespace-nowrap">
                         <div className="font-medium text-slate-900">
                           Dr. {rdv.medecin_prenom} {rdv.medecin_nom}
                         </div>
                         <div className="text-xs text-teal-700">{rdv.medecin_specialite}</div>
                       </td>
 
-                      {/* Motif */}
                       <td className="py-4 px-4 align-top max-w-xs">
                         <p className="text-slate-700">
                           {rdv.motif || 'Consultation médicale'}
                         </p>
                       </td>
 
-                      {/* Badge statut */}
                       <td className="py-4 px-4 whitespace-nowrap align-top">
                         <span
                           className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${badge.classe}`}
@@ -661,61 +686,60 @@ export default function AgendaCabinet() {
                         </span>
                       </td>
 
-                      {/* Boutons d'action rapide en un clic */}
                       <td className="py-4 px-4 whitespace-nowrap text-right align-top">
                         <div className="inline-flex flex-wrap items-center justify-end gap-2">
                           {(rdv.statut === 'CONFIRME' || rdv.statut === 'EN_ATTENTE') && (
-                            <button
+                            <TactileButton
                               type="button"
                               disabled={estEnTraitement}
                               onClick={() => changerStatutRendezVous(rdv.id, 'EN_SALLE')}
-                              className="px-3 py-1.5 rounded-xl text-xs font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-300 transition-colors cursor-pointer disabled:opacity-60"
+                              className="min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-300 transition-colors cursor-pointer disabled:opacity-60"
                             >
                               Signaler l&apos;arrivée
-                            </button>
+                            </TactileButton>
                           )}
 
                           {rdv.statut === 'EN_SALLE' && (
-                            <button
+                            <TactileButton
                               type="button"
                               disabled={estEnTraitement}
                               onClick={() => changerStatutRendezVous(rdv.id, 'EN_COURS')}
-                              className="px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-teal-600 hover:bg-teal-700 shadow-xs transition-colors cursor-pointer disabled:opacity-60"
+                              className="min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-teal-600 hover:bg-teal-700 shadow-xs transition-colors cursor-pointer disabled:opacity-60"
                             >
                               Appeler en consultation
-                            </button>
+                            </TactileButton>
                           )}
 
                           {rdv.statut === 'EN_COURS' && (
-                            <button
+                            <TactileButton
                               type="button"
                               disabled={estEnTraitement}
                               onClick={() => changerStatutRendezVous(rdv.id, 'TERMINE')}
-                              className="px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-xs transition-colors cursor-pointer disabled:opacity-60"
+                              className="min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-xs transition-colors cursor-pointer disabled:opacity-60"
                             >
                               Terminer la visite
-                            </button>
+                            </TactileButton>
                           )}
 
                           {peutRedigerConsultation &&
                             (rdv.statut === 'EN_COURS' || rdv.statut === 'EN_SALLE') && (
                               <Link
                                 to={`/consultations/nouvelle/${rdv.id}`}
-                                className="px-3 py-1.5 rounded-xl text-xs font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-300 transition-colors"
+                                className="min-h-[36px] inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-300 transition-colors"
                               >
                                 Rédiger consultation
                               </Link>
                             )}
 
                           {peutAnnuler && (
-                            <button
+                            <TactileButton
                               type="button"
                               disabled={estEnTraitement}
                               onClick={() => changerStatutRendezVous(rdv.id, 'ANNULE')}
-                              className="px-2.5 py-1.5 rounded-xl text-xs font-medium text-rose-700 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition-colors cursor-pointer disabled:opacity-60"
+                              className="min-h-[36px] px-2.5 py-1.5 rounded-xl text-xs font-medium text-rose-700 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition-colors cursor-pointer disabled:opacity-60"
                             >
                               Annuler
-                            </button>
+                            </TactileButton>
                           )}
                         </div>
                       </td>
@@ -726,7 +750,7 @@ export default function AgendaCabinet() {
             </table>
           </div>
         )}
-      </section>
+      </MotionSection>
     </div>
   );
 }

@@ -1,12 +1,23 @@
 // Page de gestion et de consultation du Dossier Patient pour EasyMedic
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import {
+  MotionSection,
+  TactileButton,
+  AnimatedAlert,
+} from '../components/MotionPrimitives';
+import {
+  SkeletonDossierCard,
+  SkeletonPatientsTable,
+} from '../components/SkeletonLoaders';
 
 const URL_API_PATIENTS = 'http://localhost:5000/api/patients';
 
 export default function DossierPatient() {
   const { utilisateur, jeton } = useAuth();
+  const toast = useToast();
   const [parametresUrl, definirParametresUrl] = useSearchParams();
 
   const estPatient = utilisateur?.role === 'PATIENT';
@@ -120,7 +131,6 @@ export default function DossierPatient() {
     if (!jeton) return;
 
     if (estPatient) {
-      // Pour le patient, charger immédiatement son dossier
       chargerDossierPatient();
     } else if (estPersonnelMedical) {
       const idParam = parametresUrl.get('id');
@@ -183,14 +193,16 @@ export default function DossierPatient() {
 
       definirPatientActif(donnees.patient);
       definirModeEdition(false);
-      definirMessageSucces('Dossier médical mis à jour avec succès.');
+      const msg = 'Dossier médical mis à jour avec succès.';
+      definirMessageSucces(msg);
+      toast.succes(msg, 'Dossier sauvegardé');
 
-      // Si le médecin/secrétaire consulte la liste, rafraîchir la liste en arrière-plan
       if (estPersonnelMedical) {
         chargerTousLesPatients(recherchePatient);
       }
     } catch (erreur) {
       definirMessageErreur(erreur.message);
+      toast.erreur(erreur.message, 'Sauvegarde impossible');
     } finally {
       definirEnregistrementEnCours(false);
     }
@@ -198,46 +210,50 @@ export default function DossierPatient() {
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
-      {/* Messages de statut */}
-      {messageSucces && (
-        <div className="mb-6 p-4 rounded-xl bg-teal-50 border border-teal-200 text-teal-800 text-sm flex items-center justify-between">
-          <div className="flex items-center space-x-2">
-            <svg className="w-5 h-5 text-teal-600 shrink-0" fill="currentColor" viewBox="0 0 20 20">
-              <path
-                fillRule="evenodd"
-                d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-                clipRule="evenodd"
-              />
-            </svg>
-            <span>{messageSucces}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => definirMessageSucces('')}
-            className="text-teal-600 hover:text-teal-900 font-bold ml-4 cursor-pointer"
-          >
-            &times;
-          </button>
+      {/* Messages de statut animés */}
+      <AnimatedAlert
+        show={Boolean(messageSucces)}
+        className="mb-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center justify-between"
+      >
+        <div className="flex items-center space-x-2">
+          <svg className="w-5 h-5 text-emerald-600 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+            <path
+              fillRule="evenodd"
+              d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+              clipRule="evenodd"
+            />
+          </svg>
+          <span>{messageSucces}</span>
         </div>
-      )}
+        <button
+          type="button"
+          onClick={() => definirMessageSucces('')}
+          aria-label="Fermer"
+          className="text-emerald-700 hover:text-emerald-950 font-bold ml-4 cursor-pointer px-1"
+        >
+          &times;
+        </button>
+      </AnimatedAlert>
 
-      {messageErreur && (
-        <div className="mb-6 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center justify-between">
-          <span>{messageErreur}</span>
-          <button
-            type="button"
-            onClick={() => definirMessageErreur('')}
-            className="text-rose-600 hover:text-rose-900 font-bold ml-4 cursor-pointer"
-          >
-            &times;
-          </button>
-        </div>
-      )}
+      <AnimatedAlert
+        show={Boolean(messageErreur)}
+        className="mb-6 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center justify-between"
+      >
+        <span>{messageErreur}</span>
+        <button
+          type="button"
+          onClick={() => definirMessageErreur('')}
+          aria-label="Fermer"
+          className="text-rose-700 hover:text-rose-950 font-bold ml-4 cursor-pointer px-1"
+        >
+          &times;
+        </button>
+      </AnimatedAlert>
 
-      {/* CAS 1 : Interface pour le PATIENT (consulte et modifie son propre dossier) */}
+      {/* CAS 1 : Interface pour le PATIENT */}
       {estPatient && (
         <div className="space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <MotionSection className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <div className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-teal-50 text-teal-700 border border-teal-200 mb-2">
                 Dossier Médical Personnel
@@ -251,10 +267,10 @@ export default function DossierPatient() {
             </div>
 
             {!modeEdition && patientActif && (
-              <button
+              <TactileButton
                 type="button"
                 onClick={() => definirModeEdition(true)}
-                className="inline-flex items-center px-4 py-2.5 rounded-xl font-medium text-sm text-white bg-teal-600 hover:bg-teal-700 shadow-sm transition-all cursor-pointer self-start sm:self-auto"
+                className="min-h-[44px] inline-flex items-center px-4 py-2.5 rounded-xl font-semibold text-sm text-white bg-teal-600 hover:bg-teal-700 shadow-sm transition-colors cursor-pointer self-start sm:self-auto"
               >
                 <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path
@@ -265,21 +281,18 @@ export default function DossierPatient() {
                   />
                 </svg>
                 Modifier mes informations
-              </button>
+              </TactileButton>
             )}
-          </div>
+          </MotionSection>
 
           {chargementDossier ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center">
-              <div className="w-10 h-10 border-4 border-teal-200 border-t-teal-600 rounded-full animate-spin mx-auto mb-3" />
-              <p className="text-sm text-slate-500">Chargement de votre dossier...</p>
-            </div>
+            <SkeletonDossierCard />
           ) : patientActif ? (
-            <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+            <MotionSection delay={0.05} className="clinical-card rounded-2xl overflow-hidden">
               {/* En-tête de la fiche patient */}
-              <div className="p-6 sm:p-8 bg-gradient-to-r from-teal-50/60 to-slate-50 border-b border-slate-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="p-6 sm:p-8 bg-gradient-to-r from-teal-50/70 to-slate-50 border-b border-slate-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div className="flex items-center space-x-4">
-                  <div className="w-16 h-16 rounded-2xl bg-teal-600 text-white flex items-center justify-center font-bold text-2xl shadow-sm">
+                  <div className="w-16 h-16 rounded-2xl bg-teal-600 text-white flex items-center justify-center font-bold text-2xl shadow-sm shrink-0">
                     {patientActif.prenom?.[0] || 'P'}
                     {patientActif.nom?.[0] || ''}
                   </div>
@@ -288,7 +301,8 @@ export default function DossierPatient() {
                       {patientActif.prenom} {patientActif.nom}
                     </h2>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      Courriel de contact : <span className="font-medium text-slate-700">{patientActif.email}</span>
+                      Courriel de contact :{' '}
+                      <span className="font-medium text-slate-700">{patientActif.email}</span>
                     </p>
                   </div>
                 </div>
@@ -318,7 +332,7 @@ export default function DossierPatient() {
                         onChange={(e) =>
                           definirFormulaireDossier({ ...formulaireDossier, prenom: e.target.value })
                         }
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
+                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
                       />
                     </div>
                     <div>
@@ -332,7 +346,7 @@ export default function DossierPatient() {
                         onChange={(e) =>
                           definirFormulaireDossier({ ...formulaireDossier, nom: e.target.value })
                         }
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
+                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
                       />
                     </div>
                   </div>
@@ -351,7 +365,7 @@ export default function DossierPatient() {
                             date_naissance: e.target.value,
                           })
                         }
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
+                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
                       />
                     </div>
                     <div>
@@ -368,12 +382,11 @@ export default function DossierPatient() {
                           })
                         }
                         placeholder="06 12 34 56 78"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
+                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
                       />
                     </div>
                   </div>
 
-                  {/* Allergies connues */}
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                       Allergies connues (médicaments, aliments, etc.)
@@ -392,7 +405,6 @@ export default function DossierPatient() {
                     />
                   </div>
 
-                  {/* Antécédents médicaux */}
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                       Antécédents médicaux et chirurgicaux
@@ -411,30 +423,30 @@ export default function DossierPatient() {
                     />
                   </div>
 
-                  {/* Boutons d'actions */}
                   <div className="flex items-center justify-end space-x-3 pt-4 border-t border-slate-100">
-                    <button
+                    <TactileButton
                       type="button"
                       onClick={() => definirModeEdition(false)}
-                      className="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                      className="min-h-[42px] px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
                     >
                       Annuler
-                    </button>
-                    <button
+                    </TactileButton>
+                    <TactileButton
                       type="submit"
                       disabled={enregistrementEnCours}
-                      className="px-6 py-2.5 rounded-xl text-sm font-medium text-white bg-teal-600 hover:bg-teal-700 shadow-sm transition-all cursor-pointer disabled:opacity-50"
+                      className="min-h-[42px] px-6 py-2.5 rounded-xl text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 shadow-sm transition-colors cursor-pointer disabled:opacity-50"
                     >
                       {enregistrementEnCours ? 'Sauvegarde...' : 'Enregistrer les modifications'}
-                    </button>
+                    </TactileButton>
                   </div>
                 </form>
               ) : (
                 <div className="p-6 sm:p-8 space-y-6">
-                  {/* Coordonnées & Date de naissance */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div className="bg-slate-50 p-4 rounded-xl border border-slate-100">
-                      <span className="block text-xs font-medium text-slate-400">Date de naissance</span>
+                      <span className="block text-xs font-medium text-slate-400">
+                        Date de naissance
+                      </span>
                       <span className="text-sm font-bold text-slate-800 mt-1 block">
                         {patientActif.date_naissance
                           ? new Date(patientActif.date_naissance).toLocaleDateString('fr-FR', {
@@ -454,7 +466,9 @@ export default function DossierPatient() {
                     </div>
 
                     <div className="bg-slate-50 p-4 rounded-xl border border-slate-100">
-                      <span className="block text-xs font-medium text-slate-400">Date d'inscription</span>
+                      <span className="block text-xs font-medium text-slate-400">
+                        Date d&apos;inscription
+                      </span>
                       <span className="text-sm font-bold text-slate-800 mt-1 block">
                         {patientActif.date_creation
                           ? new Date(patientActif.date_creation).toLocaleDateString('fr-FR')
@@ -466,7 +480,7 @@ export default function DossierPatient() {
                   {/* Section Allergies */}
                   <div className="border border-slate-200 rounded-2xl p-5">
                     <div className="flex items-center space-x-2 mb-3">
-                      <div className="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center font-bold">
+                      <div className="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 border border-rose-100 flex items-center justify-center font-bold">
                         !
                       </div>
                       <h3 className="font-bold text-slate-900 text-sm sm:text-base">
@@ -487,7 +501,7 @@ export default function DossierPatient() {
                   {/* Section Antécédents */}
                   <div className="border border-slate-200 rounded-2xl p-5">
                     <div className="flex items-center space-x-2 mb-3">
-                      <div className="w-8 h-8 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center font-bold">
+                      <div className="w-8 h-8 rounded-lg bg-teal-50 text-teal-700 border border-teal-100 flex items-center justify-center font-bold">
                         +
                       </div>
                       <h3 className="font-bold text-slate-900 text-sm sm:text-base">
@@ -506,23 +520,24 @@ export default function DossierPatient() {
                   </div>
                 </div>
               )}
-            </div>
+            </MotionSection>
           ) : null}
         </div>
       )}
 
-      {/* CAS 2 : Interface pour le personnel médical (MEDECIN, SECRETAIRE, ADMIN) */}
+      {/* CAS 2 : Interface pour le personnel médical */}
       {estPersonnelMedical && (
         <div className="space-y-6">
-          {/* Si un patient est sélectionné : afficher sa fiche détaillée avec bouton retour */}
-          {patientActif ? (
-            <div className="space-y-6">
+          {chargementDossier ? (
+            <SkeletonDossierCard />
+          ) : patientActif ? (
+            <MotionSection className="space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center space-x-3">
-                  <button
+                  <TactileButton
                     type="button"
                     onClick={retournerALaListe}
-                    className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors cursor-pointer"
+                    className="w-11 h-11 inline-flex items-center justify-center rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-600 transition-colors cursor-pointer shrink-0"
                     title="Retourner à la liste des patients"
                   >
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -533,9 +548,9 @@ export default function DossierPatient() {
                         d="M10 19l-7-7m0 0l7-7m-7 7h18"
                       />
                     </svg>
-                  </button>
+                  </TactileButton>
                   <div>
-                    <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
+                    <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
                       Dossier de {patientActif.prenom} {patientActif.nom}
                     </h1>
                     <p className="text-xs text-slate-500">
@@ -545,10 +560,10 @@ export default function DossierPatient() {
                 </div>
 
                 {!modeEdition && (
-                  <button
+                  <TactileButton
                     type="button"
                     onClick={() => definirModeEdition(true)}
-                    className="inline-flex items-center px-4 py-2.5 rounded-xl font-medium text-sm text-white bg-teal-600 hover:bg-teal-700 shadow-sm transition-all cursor-pointer self-start sm:self-auto"
+                    className="min-h-[44px] inline-flex items-center px-4 py-2.5 rounded-xl font-semibold text-sm text-white bg-teal-600 hover:bg-teal-700 shadow-sm transition-colors cursor-pointer self-start sm:self-auto"
                   >
                     <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path
@@ -559,15 +574,15 @@ export default function DossierPatient() {
                       />
                     </svg>
                     Mettre à jour ce dossier
-                  </button>
+                  </TactileButton>
                 )}
               </div>
 
               {/* Fiche patient */}
-              <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-                <div className="p-6 bg-gradient-to-r from-teal-50/60 to-slate-50 border-b border-slate-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="clinical-card rounded-2xl overflow-hidden">
+                <div className="p-6 bg-gradient-to-r from-teal-50/70 to-slate-50 border-b border-slate-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                   <div className="flex items-center space-x-4">
-                    <div className="w-14 h-14 rounded-2xl bg-teal-600 text-white flex items-center justify-center font-bold text-xl shadow-xs">
+                    <div className="w-14 h-14 rounded-2xl bg-teal-600 text-white flex items-center justify-center font-bold text-xl shadow-xs shrink-0">
                       {patientActif.prenom?.[0] || 'P'}
                       {patientActif.nom?.[0] || ''}
                     </div>
@@ -575,11 +590,17 @@ export default function DossierPatient() {
                       <h2 className="text-xl font-bold text-slate-900">
                         {patientActif.prenom} {patientActif.nom}
                       </h2>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        Courriel : <span className="font-medium text-slate-700">{patientActif.email}</span>
+                      <p className="text-xs text-slate-500 mt-0.5 flex flex-wrap gap-x-3 gap-y-1">
+                        <span>
+                          Courriel :{' '}
+                          <span className="font-medium text-slate-700">{patientActif.email}</span>
+                        </span>
                         {patientActif.telephone && (
-                          <span className="ml-3">
-                            Tél : <span className="font-medium text-slate-700">{patientActif.telephone}</span>
+                          <span>
+                            Tél :{' '}
+                            <span className="font-medium text-slate-700">
+                              {patientActif.telephone}
+                            </span>
                           </span>
                         )}
                       </p>
@@ -596,7 +617,6 @@ export default function DossierPatient() {
                   </div>
                 </div>
 
-                {/* Formulaire ou affichage */}
                 {modeEdition ? (
                   <form onSubmit={gererSoumissionMiseAJour} className="p-6 sm:p-8 space-y-6">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
@@ -609,9 +629,12 @@ export default function DossierPatient() {
                           required
                           value={formulaireDossier.prenom}
                           onChange={(e) =>
-                            definirFormulaireDossier({ ...formulaireDossier, prenom: e.target.value })
+                            definirFormulaireDossier({
+                              ...formulaireDossier,
+                              prenom: e.target.value,
+                            })
                           }
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
+                          className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
                         />
                       </div>
                       <div>
@@ -625,7 +648,7 @@ export default function DossierPatient() {
                           onChange={(e) =>
                             definirFormulaireDossier({ ...formulaireDossier, nom: e.target.value })
                           }
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
+                          className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
                         />
                       </div>
                     </div>
@@ -644,7 +667,7 @@ export default function DossierPatient() {
                               date_naissance: e.target.value,
                             })
                           }
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
+                          className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
                         />
                       </div>
                       <div>
@@ -660,7 +683,7 @@ export default function DossierPatient() {
                               telephone: e.target.value,
                             })
                           }
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
+                          className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
                         />
                       </div>
                     </div>
@@ -700,27 +723,29 @@ export default function DossierPatient() {
                     </div>
 
                     <div className="flex items-center justify-end space-x-3 pt-4 border-t border-slate-100">
-                      <button
+                      <TactileButton
                         type="button"
                         onClick={() => definirModeEdition(false)}
-                        className="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                        className="min-h-[42px] px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
                       >
                         Annuler
-                      </button>
-                      <button
+                      </TactileButton>
+                      <TactileButton
                         type="submit"
                         disabled={enregistrementEnCours}
-                        className="px-6 py-2 rounded-xl text-sm font-medium text-white bg-teal-600 hover:bg-teal-700 shadow-sm transition-all cursor-pointer disabled:opacity-50"
+                        className="min-h-[42px] px-6 py-2 rounded-xl text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 shadow-sm transition-colors cursor-pointer disabled:opacity-50"
                       >
                         {enregistrementEnCours ? 'Enregistrement...' : 'Valider les modifications'}
-                      </button>
+                      </TactileButton>
                     </div>
                   </form>
                 ) : (
                   <div className="p-6 sm:p-8 space-y-6">
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                       <div className="bg-slate-50 p-4 rounded-xl border border-slate-100">
-                        <span className="block text-xs font-medium text-slate-400">Date de naissance</span>
+                        <span className="block text-xs font-medium text-slate-400">
+                          Date de naissance
+                        </span>
                         <span className="text-sm font-bold text-slate-800 mt-1 block">
                           {patientActif.date_naissance
                             ? new Date(patientActif.date_naissance).toLocaleDateString('fr-FR', {
@@ -740,7 +765,9 @@ export default function DossierPatient() {
                       </div>
 
                       <div className="bg-slate-50 p-4 rounded-xl border border-slate-100">
-                        <span className="block text-xs font-medium text-slate-400">Création du dossier</span>
+                        <span className="block text-xs font-medium text-slate-400">
+                          Création du dossier
+                        </span>
                         <span className="text-sm font-bold text-slate-800 mt-1 block">
                           {patientActif.date_creation
                             ? new Date(patientActif.date_creation).toLocaleDateString('fr-FR')
@@ -779,13 +806,13 @@ export default function DossierPatient() {
                   </div>
                 )}
               </div>
-            </div>
+            </MotionSection>
           ) : (
             /* Vue principale : Liste de recherche des dossiers patients */
             <div className="space-y-6">
-              <div>
+              <MotionSection>
                 <div className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-teal-50 text-teal-700 border border-teal-200 mb-2">
-                  Espace Praticiens & Secrétariat
+                  Espace Praticiens &amp; Secrétariat
                 </div>
                 <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
                   Gestion des Dossiers Patients
@@ -793,10 +820,10 @@ export default function DossierPatient() {
                 <p className="text-sm text-slate-500 mt-1">
                   Recherchez et accédez aux dossiers médicaux des patients de la clinique.
                 </p>
-              </div>
+              </MotionSection>
 
               {/* Barre de recherche */}
-              <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-6">
+              <MotionSection delay={0.04} className="clinical-card rounded-2xl p-4 sm:p-6">
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -813,19 +840,16 @@ export default function DossierPatient() {
                     value={recherchePatient}
                     onChange={(e) => definirRecherchePatient(e.target.value)}
                     placeholder="Rechercher par nom, prénom, n° dossier, email ou téléphone..."
-                    className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent text-sm bg-slate-50 focus:bg-white transition-colors"
+                    className="w-full min-h-[46px] pl-10 pr-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 text-sm bg-slate-50 focus:bg-white transition-colors"
                   />
                 </div>
-              </div>
+              </MotionSection>
 
               {/* Tableau / Cartes des patients */}
               {chargementListe ? (
-                <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center">
-                  <div className="w-10 h-10 border-4 border-teal-200 border-t-teal-600 rounded-full animate-spin mx-auto mb-3" />
-                  <p className="text-sm text-slate-500">Recherche des patients en cours...</p>
-                </div>
+                <SkeletonPatientsTable rows={5} />
               ) : listePatients.length === 0 ? (
-                <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center">
+                <MotionSection className="clinical-card rounded-2xl border-dashed border-slate-300 p-12 text-center">
                   <div className="w-14 h-14 bg-slate-100 text-slate-400 rounded-2xl flex items-center justify-center mx-auto mb-3">
                     <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path
@@ -836,13 +860,13 @@ export default function DossierPatient() {
                       />
                     </svg>
                   </div>
-                  <h3 className="font-semibold text-slate-800">Aucun patient trouvé</h3>
+                  <h2 className="font-bold text-slate-800">Aucun patient trouvé</h2>
                   <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-sm mx-auto">
                     Aucun patient ne correspond à votre critère de recherche.
                   </p>
-                </div>
+                </MotionSection>
               ) : (
-                <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                <MotionSection delay={0.06} className="clinical-card rounded-2xl overflow-hidden">
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-sm text-slate-700">
                       <thead className="bg-slate-50 border-b border-slate-100 text-xs font-semibold text-slate-500 uppercase tracking-wider">
@@ -861,47 +885,51 @@ export default function DossierPatient() {
                             className="hover:bg-teal-50/40 transition-colors cursor-pointer"
                             onClick={() => selectionnerPatient(patient.id)}
                           >
-                            <td className="px-6 py-4 font-semibold text-slate-900 flex items-center space-x-3">
-                              <div className="w-9 h-9 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center font-bold text-xs shrink-0">
-                                {patient.prenom?.[0] || 'P'}
-                                {patient.nom?.[0] || ''}
-                              </div>
-                              <div>
-                                <span>{patient.prenom} {patient.nom}</span>
+                            <td className="px-6 py-4 font-semibold text-slate-900">
+                              <div className="flex items-center space-x-3">
+                                <div className="w-9 h-9 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center font-bold text-xs shrink-0">
+                                  {patient.prenom?.[0] || 'P'}
+                                  {patient.nom?.[0] || ''}
+                                </div>
+                                <span className="whitespace-nowrap">
+                                  {patient.prenom} {patient.nom}
+                                </span>
                               </div>
                             </td>
-                            <td className="px-6 py-4">
-                              <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded-md bg-slate-100 text-teal-800">
+                            <td className="px-6 py-4 whitespace-nowrap">
+                              <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded-md bg-slate-100 text-teal-800 border border-slate-200/70">
                                 {patient.numero_dossier}
                               </span>
                             </td>
                             <td className="px-6 py-4 text-xs text-slate-600">
-                              <div>{patient.email}</div>
-                              <div className="text-slate-400">{patient.telephone || 'Non renseigné'}</div>
+                              <div className="truncate max-w-[200px]">{patient.email}</div>
+                              <div className="text-slate-400">
+                                {patient.telephone || 'Non renseigné'}
+                              </div>
                             </td>
-                            <td className="px-6 py-4 text-xs text-slate-600">
+                            <td className="px-6 py-4 text-xs text-slate-600 whitespace-nowrap tabular-nums">
                               {patient.date_naissance
                                 ? new Date(patient.date_naissance).toLocaleDateString('fr-FR')
                                 : 'Non renseignée'}
                             </td>
-                            <td className="px-6 py-4 text-right">
-                              <button
+                            <td className="px-6 py-4 text-right whitespace-nowrap">
+                              <TactileButton
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   selectionnerPatient(patient.id);
                                 }}
-                                className="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-medium text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 transition-colors cursor-pointer"
+                                className="min-h-[36px] inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 transition-colors cursor-pointer"
                               >
                                 Ouvrir le dossier
-                              </button>
+                              </TactileButton>
                             </td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
-                </div>
+                </MotionSection>
               )}
             </div>
           )}

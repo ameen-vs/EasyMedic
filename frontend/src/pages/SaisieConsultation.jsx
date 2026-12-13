@@ -1,7 +1,16 @@
 // Page de saisie d'une consultation médicale et d'édition d'ordonnance
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
+import { motion, AnimatePresence } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import {
+  MotionSection,
+  TactileButton,
+  AnimatedAlert,
+  EASING_CLINICAL,
+} from '../components/MotionPrimitives';
+import { SkeletonBlock } from '../components/SkeletonLoaders';
 
 const URL_API_RDV = 'http://localhost:5000/api/rendez-vous';
 const URL_API_PATIENTS = 'http://localhost:5000/api/patients';
@@ -9,17 +18,24 @@ const URL_API_CONSULTATIONS = 'http://localhost:5000/api/consultations';
 
 const STATUTS_ACTIFS = ['EN_COURS', 'EN_SALLE', 'CONFIRME', 'EN_ATTENTE'];
 
-const creerLigneMedicamentVide = () => ({
-  medicament: '',
-  posologie: '',
-  frequence: '',
-  duree: '',
-});
+let compteurLigneMed = 0;
+
+const creerLigneMedicamentVide = () => {
+  compteurLigneMed += 1;
+  return {
+    _cle: `med-${compteurLigneMed}-${Date.now()}`,
+    medicament: '',
+    posologie: '',
+    frequence: '',
+    duree: '',
+  };
+};
 
 export default function SaisieConsultation() {
   const { rdvId } = useParams();
   const navigateur = useNavigate();
   const { jeton } = useAuth();
+  const toast = useToast();
 
   const [rendezVousActifs, definirRendezVousActifs] = useState([]);
   const [chargementRdv, definirChargementRdv] = useState(true);
@@ -30,7 +46,7 @@ export default function SaisieConsultation() {
 
   const [diagnostic, definirDiagnostic] = useState('');
   const [observations, definirObservations] = useState('');
-  const [medicaments, definirMedicaments] = useState([creerLigneMedicamentVide()]);
+  const [medicaments, definirMedicaments] = useState(() => [creerLigneMedicamentVide()]);
   const [recommandations, definirRecommandations] = useState('');
 
   const [soumissionEnCours, definirSoumissionEnCours] = useState(false);
@@ -160,6 +176,13 @@ export default function SaisieConsultation() {
 
     definirSoumissionEnCours(true);
     try {
+      const payloadMedicaments = medicaments.map(({ medicament, posologie, frequence, duree }) => ({
+        medicament,
+        posologie,
+        frequence,
+        duree,
+      }));
+
       const reponse = await fetch(URL_API_CONSULTATIONS, {
         method: 'POST',
         headers: {
@@ -170,7 +193,7 @@ export default function SaisieConsultation() {
           rendez_vous_id: Number(rdvSelectionneId),
           diagnostic: diagnostic.trim(),
           observations: observations.trim(),
-          medicaments,
+          medicaments: payloadMedicaments,
           recommandations: recommandations.trim(),
         }),
       });
@@ -180,15 +203,19 @@ export default function SaisieConsultation() {
         throw new Error(donnees.message || "Erreur lors de l'enregistrement de la consultation.");
       }
 
+      const msgSucces =
+        donnees.message || 'Consultation enregistrée et rendez-vous clôturé avec succès.';
+      toast.succes(msgSucces, 'Ordonnance générée');
+
       navigateur(`/ordonnance/${donnees.consultation_id}`, {
         replace: true,
         state: {
-          messageSucces:
-            donnees.message || 'Consultation enregistrée et rendez-vous clôturé avec succès.',
+          messageSucces: msgSucces,
         },
       });
     } catch (erreur) {
       definirMessageErreur(erreur.message);
+      toast.erreur(erreur.message, 'Enregistrement impossible');
     } finally {
       definirSoumissionEnCours(false);
     }
@@ -200,9 +227,9 @@ export default function SaisieConsultation() {
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 w-full">
       {/* En-tête */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <MotionSection className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
             Nouvelle Consultation &amp; Ordonnance
           </h1>
           <p className="text-sm text-slate-500 mt-1">
@@ -212,27 +239,28 @@ export default function SaisieConsultation() {
         <div className="flex items-center gap-2.5">
           <Link
             to="/agenda"
-            className="px-3.5 py-2 rounded-xl text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition-colors"
+            className="min-h-[40px] inline-flex items-center px-3.5 py-2 rounded-xl text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition-colors"
           >
             Retour à l&apos;agenda
           </Link>
           <Link
             to="/mes-consultations"
-            className="px-3.5 py-2 rounded-xl text-sm font-medium text-teal-700 bg-teal-50 border border-teal-200 hover:bg-teal-100 transition-colors"
+            className="min-h-[40px] inline-flex items-center px-3.5 py-2 rounded-xl text-sm font-semibold text-teal-700 bg-teal-50 border border-teal-200 hover:bg-teal-100 transition-colors"
           >
             Historique
           </Link>
         </div>
-      </div>
+      </MotionSection>
 
-      {messageErreur && (
-        <div className="bg-rose-50 border border-rose-200 text-rose-800 rounded-xl px-4 py-3 text-sm font-medium">
-          {messageErreur}
-        </div>
-      )}
+      <AnimatedAlert
+        show={Boolean(messageErreur)}
+        className="bg-rose-50 border border-rose-200 text-rose-800 rounded-xl px-4 py-3 text-sm font-medium"
+      >
+        {messageErreur}
+      </AnimatedAlert>
 
       {/* Sélection du rendez-vous actif */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-4">
+      <MotionSection delay={0.04} className="clinical-card rounded-2xl p-6 space-y-4">
         <label
           htmlFor="selecteur-rdv-consultation"
           className="block text-sm font-bold text-slate-800"
@@ -241,7 +269,7 @@ export default function SaisieConsultation() {
         </label>
 
         {chargementRdv ? (
-          <p className="text-sm text-slate-500">Chargement des rendez-vous actifs...</p>
+          <SkeletonBlock className="h-11 w-full" />
         ) : rendezVousActifs.length === 0 ? (
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-sm text-slate-600">
             Aucun rendez-vous actif (confirmé, en salle d&apos;attente ou en cours) disponible pour le moment.
@@ -251,7 +279,7 @@ export default function SaisieConsultation() {
             id="selecteur-rdv-consultation"
             value={rdvSelectionneId}
             onChange={(evenement) => definirRdvSelectionneId(evenement.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+            className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
           >
             <option value="">-- Sélectionnez un rendez-vous --</option>
             {rendezVousActifs.map((rdv) => (
@@ -262,11 +290,11 @@ export default function SaisieConsultation() {
             ))}
           </select>
         )}
-      </div>
+      </MotionSection>
 
       {/* Encart de synthèse clinique du patient */}
       {rendezVousSelectionne && (
-        <div className="bg-white rounded-2xl border border-teal-200 shadow-xs p-6 space-y-4">
+        <MotionSection delay={0.06} className="clinical-card rounded-2xl border-teal-200 p-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <span className="text-xs font-semibold uppercase tracking-wider text-teal-700">
@@ -288,9 +316,8 @@ export default function SaisieConsultation() {
             </div>
           </div>
 
-          {/* Alerte visuelle sur les allergies avant prescription */}
           {chargementPatient ? (
-            <p className="text-xs text-slate-400">Vérification des allergies...</p>
+            <SkeletonBlock className="h-14 w-full" />
           ) : allergiesPatient ? (
             <div className="bg-rose-50 border-l-4 border-rose-600 rounded-xl p-4 flex items-start gap-3">
               <svg
@@ -318,185 +345,198 @@ export default function SaisieConsultation() {
               Aucune allergie signalée dans le dossier patient. Vérifiez toujours auprès du patient avant de prescrire.
             </div>
           )}
-        </div>
+        </MotionSection>
       )}
 
       {/* Formulaire médical et constructeur dynamique d'ordonnance */}
-      <form
-        onSubmit={gererSoumission}
-        className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-6"
-      >
-        <div>
-          <label
-            htmlFor="champ-diagnostic"
-            className="block text-sm font-bold text-slate-800 mb-1.5"
-          >
-            Diagnostic médical <span className="text-rose-600">*</span>
-          </label>
-          <textarea
-            id="champ-diagnostic"
-            rows={3}
-            required
-            value={diagnostic}
-            onChange={(evenement) => definirDiagnostic(evenement.target.value)}
-            placeholder="Ex. : Rhinopharyngite aiguë non compliquée..."
-            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
-          />
-        </div>
-
-        <div>
-          <label
-            htmlFor="champ-observations"
-            className="block text-sm font-bold text-slate-800 mb-1.5"
-          >
-            Observations cliniques
-          </label>
-          <textarea
-            id="champ-observations"
-            rows={3}
-            value={observations}
-            onChange={(evenement) => definirObservations(evenement.target.value)}
-            placeholder="Constantes vitales, examen physique, antécédents pertinents..."
-            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
-          />
-        </div>
-
-        {/* Constructeur dynamique d'ordonnance */}
-        <div className="space-y-3 pt-2 border-t border-slate-100">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <h3 className="text-base font-bold text-slate-900">
-                Prescription médicamenteuse (Ordonnance)
-              </h3>
-              <p className="text-xs text-slate-500">
-                Ajoutez chaque médicament avec sa posologie, sa fréquence et sa durée de traitement.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={ajouterLigneMedicament}
-              className="inline-flex items-center px-3.5 py-2 rounded-xl text-xs font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 transition-colors cursor-pointer self-start sm:self-auto"
+      <MotionSection delay={0.08}>
+        <form
+          onSubmit={gererSoumission}
+          className="clinical-card rounded-2xl p-6 space-y-6"
+          noValidate
+        >
+          <div>
+            <label
+              htmlFor="champ-diagnostic"
+              className="block text-sm font-bold text-slate-800 mb-1.5"
             >
-              + Ajouter un médicament
-            </button>
+              Diagnostic médical <span className="text-rose-600">*</span>
+            </label>
+            <textarea
+              id="champ-diagnostic"
+              rows={3}
+              required
+              value={diagnostic}
+              onChange={(evenement) => {
+                definirDiagnostic(evenement.target.value);
+                if (messageErreur) definirMessageErreur('');
+              }}
+              placeholder="Ex. : Rhinopharyngite aiguë non compliquée..."
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+            />
           </div>
 
-          <div className="space-y-3">
-            {medicaments.map((ligne, index) => (
-              <div
-                key={`med-${index}`}
-                className="grid grid-cols-1 md:grid-cols-12 gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200 items-end"
-              >
-                <div className="md:col-span-4">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Médicament *
-                  </label>
-                  <input
-                    type="text"
-                    value={ligne.medicament}
-                    onChange={(evenement) =>
-                      modifierLigneMedicament(index, 'medicament', evenement.target.value)
-                    }
-                    placeholder="Ex. : Paracétamol 1000 mg"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
-                  />
-                </div>
+          <div>
+            <label
+              htmlFor="champ-observations"
+              className="block text-sm font-bold text-slate-800 mb-1.5"
+            >
+              Observations cliniques
+            </label>
+            <textarea
+              id="champ-observations"
+              rows={3}
+              value={observations}
+              onChange={(evenement) => definirObservations(evenement.target.value)}
+              placeholder="Constantes vitales, examen physique, antécédents pertinents..."
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+            />
+          </div>
 
-                <div className="md:col-span-3">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Posologie / Dosage
-                  </label>
-                  <input
-                    type="text"
-                    value={ligne.posologie}
-                    onChange={(evenement) =>
-                      modifierLigneMedicament(index, 'posologie', evenement.target.value)
-                    }
-                    placeholder="Ex. : 1 comprimé"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
-                  />
-                </div>
-
-                <div className="md:col-span-2">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Fréquence
-                  </label>
-                  <input
-                    type="text"
-                    value={ligne.frequence}
-                    onChange={(evenement) =>
-                      modifierLigneMedicament(index, 'frequence', evenement.target.value)
-                    }
-                    placeholder="Ex. : 3 fois/jour"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
-                  />
-                </div>
-
-                <div className="md:col-span-2">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Durée
-                  </label>
-                  <input
-                    type="text"
-                    value={ligne.duree}
-                    onChange={(evenement) =>
-                      modifierLigneMedicament(index, 'duree', evenement.target.value)
-                    }
-                    placeholder="Ex. : 5 jours"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
-                  />
-                </div>
-
-                <div className="md:col-span-1 flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => supprimerLigneMedicament(index)}
-                    title="Supprimer cette ligne"
-                    className="px-3 py-2 rounded-lg text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors cursor-pointer"
-                  >
-                    Retirer
-                  </button>
-                </div>
+          {/* Constructeur dynamique d'ordonnance */}
+          <div className="space-y-3 pt-2 border-t border-slate-100">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  Prescription médicamenteuse (Ordonnance)
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Ajoutez chaque médicament avec sa posologie, sa fréquence et sa durée de traitement.
+                </p>
               </div>
-            ))}
+              <TactileButton
+                type="button"
+                onClick={ajouterLigneMedicament}
+                className="min-h-[40px] inline-flex items-center px-3.5 py-2 rounded-xl text-xs font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 transition-colors cursor-pointer self-start sm:self-auto"
+              >
+                + Ajouter un médicament
+              </TactileButton>
+            </div>
+
+            <div className="space-y-3">
+              <AnimatePresence initial={false}>
+                {medicaments.map((ligne, index) => (
+                  <motion.div
+                    key={ligne._cle}
+                    layout
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.18, ease: EASING_CLINICAL }}
+                    className="grid grid-cols-1 md:grid-cols-12 gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200 items-end"
+                  >
+                    <div className="md:col-span-4">
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Médicament *
+                      </label>
+                      <input
+                        type="text"
+                        value={ligne.medicament}
+                        onChange={(evenement) =>
+                          modifierLigneMedicament(index, 'medicament', evenement.target.value)
+                        }
+                        placeholder="Ex. : Paracétamol 1000 mg"
+                        className="w-full min-h-[40px] px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                      />
+                    </div>
+
+                    <div className="md:col-span-3">
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Posologie / Dosage
+                      </label>
+                      <input
+                        type="text"
+                        value={ligne.posologie}
+                        onChange={(evenement) =>
+                          modifierLigneMedicament(index, 'posologie', evenement.target.value)
+                        }
+                        placeholder="Ex. : 1 comprimé"
+                        className="w-full min-h-[40px] px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                      />
+                    </div>
+
+                    <div className="md:col-span-2">
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Fréquence
+                      </label>
+                      <input
+                        type="text"
+                        value={ligne.frequence}
+                        onChange={(evenement) =>
+                          modifierLigneMedicament(index, 'frequence', evenement.target.value)
+                        }
+                        placeholder="Ex. : 3 fois/jour"
+                        className="w-full min-h-[40px] px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                      />
+                    </div>
+
+                    <div className="md:col-span-2">
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Durée
+                      </label>
+                      <input
+                        type="text"
+                        value={ligne.duree}
+                        onChange={(evenement) =>
+                          modifierLigneMedicament(index, 'duree', evenement.target.value)
+                        }
+                        placeholder="Ex. : 5 jours"
+                        className="w-full min-h-[40px] px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                      />
+                    </div>
+
+                    <div className="md:col-span-1 flex justify-end">
+                      <TactileButton
+                        type="button"
+                        onClick={() => supprimerLigneMedicament(index)}
+                        title="Supprimer cette ligne"
+                        className="min-h-[40px] px-3 py-2 rounded-lg text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors cursor-pointer"
+                      >
+                        Retirer
+                      </TactileButton>
+                    </div>
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+            </div>
           </div>
-        </div>
 
-        <div>
-          <label
-            htmlFor="champ-recommandations"
-            className="block text-sm font-bold text-slate-800 mb-1.5"
-          >
-            Recommandations / Examens complémentaires
-          </label>
-          <textarea
-            id="champ-recommandations"
-            rows={2}
-            value={recommandations}
-            onChange={(evenement) => definirRecommandations(evenement.target.value)}
-            placeholder="Repos, bilan sanguin, contrôle dans 7 jours..."
-            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
-          />
-        </div>
+          <div>
+            <label
+              htmlFor="champ-recommandations"
+              className="block text-sm font-bold text-slate-800 mb-1.5"
+            >
+              Recommandations / Examens complémentaires
+            </label>
+            <textarea
+              id="champ-recommandations"
+              rows={2}
+              value={recommandations}
+              onChange={(evenement) => definirRecommandations(evenement.target.value)}
+              placeholder="Repos, bilan sanguin, contrôle dans 7 jours..."
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+            />
+          </div>
 
-        <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-end gap-3">
-          <Link
-            to="/agenda"
-            className="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 text-center transition-colors"
-          >
-            Annuler
-          </Link>
-          <button
-            type="submit"
-            disabled={soumissionEnCours || !rdvSelectionneId}
-            className="px-6 py-2.5 rounded-xl text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 shadow-xs transition-colors cursor-pointer disabled:opacity-60"
-          >
-            {soumissionEnCours
-              ? 'Enregistrement en cours...'
-              : "Enregistrer la consultation et éditer l'ordonnance"}
-          </button>
-        </div>
-      </form>
+          <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-end gap-3">
+            <Link
+              to="/agenda"
+              className="min-h-[44px] inline-flex items-center justify-center px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 text-center transition-colors"
+            >
+              Annuler
+            </Link>
+            <TactileButton
+              type="submit"
+              disabled={soumissionEnCours || !rdvSelectionneId}
+              className="min-h-[44px] px-6 py-2.5 rounded-xl text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 shadow-xs transition-colors cursor-pointer disabled:opacity-60"
+            >
+              {soumissionEnCours
+                ? 'Enregistrement en cours...'
+                : "Enregistrer la consultation et éditer l'ordonnance"}
+            </TactileButton>
+          </div>
+        </form>
+      </MotionSection>
     </div>
   );
 }
