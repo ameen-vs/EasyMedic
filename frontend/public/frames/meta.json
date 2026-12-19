@@ -1,0 +1,7 @@
+{
+    "extension":  "webp",
+    "width":  1280,
+    "pathPattern":  "/frames/frame_{index}.webp",
+    "height":  720,
+    "totalFrames":  150
+}

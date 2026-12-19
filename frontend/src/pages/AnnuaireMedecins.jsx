@@ -1,6 +1,6 @@
 // Page de l'annuaire des médecins avec recherche, filtres et ajout/édition
 import React, { useState, useEffect, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import {
@@ -35,6 +35,7 @@ const SPECIALITES_COURANTES = [
 export default function AnnuaireMedecins() {
   const { utilisateur, jeton, estAuthentifie } = useAuth();
   const toast = useToast();
+  const [searchParams] = useSearchParams();
 
   // États pour les données et le chargement
   const [listeMedecins, definirListeMedecins] = useState([]);
@@ -42,9 +43,13 @@ export default function AnnuaireMedecins() {
   const [messageErreur, definirMessageErreur] = useState('');
   const [messageSucces, definirMessageSucces] = useState('');
 
-  // États des filtres
-  const [rechercheTexte, definirRechercheTexte] = useState('');
-  const [specialiteSelectionnee, definirSpecialiteSelectionnee] = useState('');
+  // États des filtres (initialisés depuis les paramètres d'URL s'ils sont présents)
+  const [rechercheTexte, definirRechercheTexte] = useState(
+    () => searchParams.get('recherche') || searchParams.get('nom') || ''
+  );
+  const [specialiteSelectionnee, definirSpecialiteSelectionnee] = useState(
+    () => searchParams.get('specialite') || ''
+  );
 
   // États de la modale d'ajout de médecin
   const [modalAjoutOuverte, definirModalAjoutOuverte] = useState(false);

@@ -65,50 +65,31 @@ export default function BarreNavigation() {
       : emplacement.pathname === chemin || emplacement.pathname.startsWith(`${chemin}/`);
 
   const liensNavigation = [
-    { to: '/annuaire-medecins', libelle: 'Annuaire des Médecins', visible: true },
-    {
-      to: '/agenda',
-      libelle: 'Agenda du Cabinet',
-      visible:
-        estAuthentifie &&
-        (utilisateur?.role === 'MEDECIN' ||
-          utilisateur?.role === 'SECRETAIRE' ||
-          utilisateur?.role === 'ADMIN'),
-    },
-    { to: '/mes-consultations', libelle: 'Ordonnances', visible: estAuthentifie },
-    {
-      to: '/dossier-patient',
-      libelle: utilisateur?.role === 'PATIENT' ? 'Mon Dossier Médical' : 'Dossiers Patients',
-      visible: estAuthentifie,
-    },
-    { to: '/contact', libelle: 'Contact', visible: true },
-  ].filter((lien) => lien.visible);
+    { to: '/', libelle: 'Accueil' },
+    { to: '/annuaire-medecins', libelle: 'Médecins' },
+    { to: '/contact', libelle: 'Contact' },
+  ];
 
   const lienEspace = obtenirLienEspace();
 
   return (
     <>
-      <header className="print:hidden sticky top-0 z-50 backdrop-blur-md bg-white/80 border-b border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <header className="print:hidden fixed top-0 inset-x-0 z-50 w-full md:top-3 md:px-4">
+        <div className="w-full md:max-w-5xl md:mx-auto h-14 md:h-16 px-4 sm:px-6 flex items-center justify-between gap-4 bg-white/70 backdrop-blur-md border-b md:border border-slate-200/70 md:rounded-full shadow-[0_8px_30px_rgba(15,23,42,0.06)]">
           {/* Marque et Logo */}
-          <Link to="/" className="flex items-center space-x-3 group shrink-0">
+          <Link to="/" className="flex items-center space-x-2.5 group shrink-0">
             <motion.div
               whileTap={{ scale: 0.96 }}
-              className="w-10 h-10 rounded-xl bg-teal-600 flex items-center justify-center text-white font-bold text-lg shadow-xs group-hover:bg-teal-700 transition-colors"
+              className="w-9 h-9 rounded-xl bg-teal-600 flex items-center justify-center text-white font-bold text-sm shadow-xs group-hover:bg-teal-700 transition-colors"
             >
               EM
             </motion.div>
-            <div>
-              <span className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 block leading-tight">
-                EasyMedic
-              </span>
-              <span className="text-[11px] text-slate-500 block leading-tight">
-                Gestion médicale intelligente
-              </span>
-            </div>
+            <span className="text-lg font-bold tracking-tight text-slate-900 leading-none">
+              EasyMedic
+            </span>
           </Link>
 
-          {/* Liens centraux desktop avec indicateur partagé (layoutId) */}
+          {/* Liens centraux desktop */}
           <nav className="hidden md:flex items-center space-x-1" aria-label="Navigation principale">
             {liensNavigation.map((lien) => {
               const actif = estLienActif(lien.to);
@@ -116,17 +97,17 @@ export default function BarreNavigation() {
                 <Link
                   key={lien.to}
                   to={lien.to}
-                  className={`relative text-sm font-medium px-3.5 py-2 rounded-xl transition-colors ${
+                  className={`relative text-sm font-medium px-4 py-1.5 rounded-full transition-colors ${
                     actif
                       ? 'text-teal-800 font-semibold'
-                      : 'text-slate-600 hover:text-teal-700 hover:bg-slate-100/70'
+                      : 'text-slate-600 hover:text-teal-700'
                   }`}
                 >
                   {actif && (
                     <motion.span
                       layoutId="navbar-active-pill"
                       transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                      className="absolute inset-0 rounded-xl bg-teal-50 border border-teal-200/80 -z-10"
+                      className="absolute inset-0 rounded-full bg-teal-50/90 border border-teal-200/70 -z-10"
                     />
                   )}
                   <span className="relative z-10">{lien.libelle}</span>
@@ -136,47 +117,46 @@ export default function BarreNavigation() {
           </nav>
 
           {/* Actions utilisateur desktop & bouton menu mobile */}
-          <div className="flex items-center space-x-2 sm:space-x-3">
+          <div className="flex items-center space-x-2 sm:space-x-3 shrink-0">
             {estAuthentifie && utilisateur ? (
-              <div className="hidden md:flex items-center space-x-2.5">
-                <motion.div whileTap={{ scale: 0.98 }}>
-                  <Link
-                    to={lienEspace}
-                    className={`inline-flex items-center text-sm font-semibold px-3.5 py-2 rounded-xl transition-all ${
-                      estLienActif(lienEspace)
-                        ? 'bg-teal-600 text-white shadow-xs'
-                        : 'text-slate-700 bg-slate-100/80 hover:text-teal-700 hover:bg-teal-50 border border-slate-200/80'
-                    }`}
-                  >
-                    Mon Espace
-                  </Link>
-                </motion.div>
-                <span className="hidden lg:inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-teal-50 text-teal-700 border border-teal-200">
-                  {utilisateur.role}
-                </span>
+              <div className="hidden md:flex items-center space-x-2">
+                <Link
+                  to={lienEspace}
+                  className="text-sm font-medium text-slate-600 hover:text-teal-700 px-3 py-1.5 rounded-full transition-colors"
+                >
+                  Mon Espace
+                </Link>
                 <motion.button
                   type="button"
                   whileTap={{ scale: 0.98 }}
                   onClick={gererDeconnexion}
-                  className="text-sm font-medium text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-3 py-2 rounded-xl transition-colors cursor-pointer"
+                  className="text-sm font-medium text-rose-600 hover:text-rose-700 px-3 py-1.5 rounded-full transition-colors cursor-pointer"
                 >
                   Déconnexion
                 </motion.button>
+                <motion.div whileTap={{ scale: 0.98 }}>
+                  <Link
+                    to="/prendre-rdv"
+                    className="inline-flex items-center text-sm font-semibold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 px-4 py-2 rounded-full shadow-xs transition-all"
+                  >
+                    Prendre RDV
+                  </Link>
+                </motion.div>
               </div>
             ) : (
-              <div className="hidden md:flex items-center space-x-2">
+              <div className="hidden md:flex items-center space-x-3">
                 <Link
                   to="/connexion"
-                  className="text-sm font-medium text-slate-700 hover:text-teal-700 px-3.5 py-2 rounded-xl hover:bg-slate-100/80 transition-colors"
+                  className="text-sm font-medium text-slate-600 hover:text-teal-700 px-2 py-1.5 transition-colors"
                 >
                   Connexion
                 </Link>
                 <motion.div whileTap={{ scale: 0.98 }}>
                   <Link
-                    to="/inscription"
-                    className="inline-flex items-center text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 px-4 py-2 rounded-xl shadow-xs transition-colors"
+                    to="/prendre-rdv"
+                    className="inline-flex items-center text-sm font-semibold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 px-5 py-2 rounded-full shadow-xs transition-all"
                   >
-                    Créer un compte
+                    Prendre RDV
                   </Link>
                 </motion.div>
               </div>
@@ -189,7 +169,7 @@ export default function BarreNavigation() {
               onClick={() => definirMenuMobileOuvert((v) => !v)}
               aria-expanded={menuMobileOuvert}
               aria-label={menuMobileOuvert ? 'Fermer le menu' : 'Ouvrir le menu'}
-              className="md:hidden inline-flex items-center justify-center w-11 h-11 rounded-xl border border-slate-200 bg-white/90 text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+              className="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-full border border-slate-200/80 bg-white/80 text-slate-700 hover:bg-white transition-colors cursor-pointer"
             >
               {menuMobileOuvert ? (
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -291,15 +271,15 @@ export default function BarreNavigation() {
                   <>
                     <Link
                       to="/connexion"
-                      className="min-h-[44px] flex items-center justify-center px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors"
+                      className="min-h-[44px] flex items-center justify-center px-4 py-2.5 rounded-full text-sm font-medium text-slate-700 hover:bg-slate-100 transition-colors"
                     >
                       Connexion
                     </Link>
                     <Link
-                      to="/inscription"
-                      className="min-h-[44px] flex items-center justify-center px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 transition-colors"
+                      to="/prendre-rdv"
+                      className="min-h-[44px] flex items-center justify-center px-4 py-2.5 rounded-full text-sm font-semibold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 transition-all"
                     >
-                      Créer un compte
+                      Prendre RDV
                     </Link>
                   </>
                 )}

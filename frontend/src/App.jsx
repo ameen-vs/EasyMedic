@@ -31,11 +31,11 @@ const ANNEE_EN_COURS = new Date().getFullYear();
 
 function ContenuRoutesAnimees() {
   const emplacement = useLocation();
+  const estAccueil = emplacement.pathname === '/';
 
-  return (
-    <AnimatePresence mode="wait" initial={false}>
-      <PageTransition key={emplacement.pathname}>
-        <Routes location={emplacement}>
+  // Sur la page d'accueil, aucun ancêtre avec `transform` afin de préserver `position: sticky` de ScrollBackdrop
+  const routes = (
+    <Routes location={emplacement}>
           {/* Route publique d'accueil */}
           <Route path="/" element={<Accueil />} />
 
@@ -170,8 +170,63 @@ function ContenuRoutesAnimees() {
           {/* Redirection pour toute autre route inexistante */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-      </PageTransition>
+  );
+
+  if (estAccueil) {
+    return routes;
+  }
+
+  return (
+    <AnimatePresence mode="wait" initial={false}>
+      <PageTransition key={emplacement.pathname}>{routes}</PageTransition>
     </AnimatePresence>
+  );
+}
+
+function DispositionApplication() {
+  const emplacement = useLocation();
+  const estAccueil = emplacement.pathname === '/';
+
+  return (
+    <div
+      className={`min-h-screen flex flex-col text-slate-800 font-sans overflow-x-clip ${
+        estAccueil ? 'bg-transparent' : 'bg-slate-50'
+      }`}
+    >
+      {/* Barre de navigation globale */}
+      <BarreNavigation />
+
+      {/* Corps de l'application avec transitions de routage */}
+      <main className={`flex-1 flex flex-col ${estAccueil ? '' : 'pt-14 md:pt-20'}`}>
+        <ContenuRoutesAnimees />
+      </main>
+
+      {/* Pied de page global (hors de ScrollBackdrop sur l'accueil) */}
+      <footer
+        className={`print:hidden py-6 text-xs text-slate-600 ${
+          estAccueil
+            ? 'bg-[#F2F1F0] border-t border-black/5'
+            : 'bg-white/90 border-t border-slate-200/80 text-slate-500'
+        }`}
+      >
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <p className="text-center sm:text-left">
+            EasyMedic &copy; {ANNEE_EN_COURS} &mdash; Application de gestion des rendez-vous médicaux
+          </p>
+          <div className="flex items-center space-x-6">
+            <Link
+              to="/contact"
+              className="text-slate-600 hover:text-teal-700 font-semibold transition-colors py-1"
+            >
+              Contact
+            </Link>
+          </div>
+        </div>
+      </footer>
+
+      {/* Notifications toast globales */}
+      <ToastContainer />
+    </div>
   );
 }
 
@@ -181,44 +236,7 @@ export default function Application() {
       <FournisseurToast>
         <FournisseurAuth>
           <BrowserRouter>
-            <div className="min-h-screen bg-slate-50 flex flex-col text-slate-800 font-sans">
-              {/* Barre de navigation globale */}
-              <BarreNavigation />
-
-              {/* Corps de l'application avec transitions de routage */}
-              <main className="flex-1 flex flex-col">
-                <ContenuRoutesAnimees />
-              </main>
-
-              {/* Pied de page global */}
-              <footer className="print:hidden bg-white/90 border-t border-slate-200/80 py-6 text-xs text-slate-500">
-                <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
-                  <p className="text-center sm:text-left">
-                    EasyMedic &copy; {ANNEE_EN_COURS} &mdash; Application de gestion des rendez-vous médicaux
-                  </p>
-                  <div className="flex items-center space-x-6">
-                    <Link to="/" className="text-slate-600 hover:text-teal-700 transition-colors py-1">
-                      Accueil
-                    </Link>
-                    <Link
-                      to="/annuaire-medecins"
-                      className="text-slate-600 hover:text-teal-700 transition-colors py-1"
-                    >
-                      Annuaire des Médecins
-                    </Link>
-                    <Link
-                      to="/contact"
-                      className="text-slate-600 hover:text-teal-700 font-semibold transition-colors py-1"
-                    >
-                      Contact
-                    </Link>
-                  </div>
-                </div>
-              </footer>
-
-              {/* Notifications toast globales */}
-              <ToastContainer />
-            </div>
+            <DispositionApplication />
           </BrowserRouter>
         </FournisseurAuth>
       </FournisseurToast>

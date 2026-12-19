@@ -6,10 +6,6 @@
 }
 
 @layer base {
-  html {
-    scroll-behavior: smooth;
-  }
-
   h1, h2, h3, h4 {
     font-family: var(--font-display);
   }
@@ -43,14 +39,22 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-
   .skeleton-shimmer {
     animation: none;
     background: rgb(226 232 240 / 0.7);
   }
+
+  .hero-scroll-exit {
+    transform: none !important;
+    opacity: 1 !important;
+  }
+}
+
+/* Sortie douce du Hero pilotée par --scroll-progress (compositeur GPU uniquement) */
+.hero-scroll-exit {
+  transform: translate3d(0, calc(min(1, var(--scroll-progress, 0) / 0.22) * -48px), 0);
+  opacity: calc(1 - min(1, var(--scroll-progress, 0) / 0.22));
+  will-change: transform, opacity;
 }
 
 /* Surfaces cliniques réutilisables */
